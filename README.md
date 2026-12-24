@@ -37,6 +37,8 @@ Open this folder in Claude Code and say something like:
    or more). Only a hash of it is stored. You need the passcode once on each new phone or computer. Eight wrong
    tries lock the store for 10 minutes. To change it later, set `passcode_hash` to null in the database and open
    the app again.
+   In the app you can add, edit and delete trips and bookings; `travel_save` stores them after checking the passcode.
+   If the bookings changed elsewhere since they were loaded, the save is refused and the newest ones are shown.
 5. **Load your bookings.** Ask Claude to read your booking emails (and, where you are signed in, your airline,
    hotel and cruise accounts) and write your upcoming trips into the `data` column of the `travel_store` row
    `main`, using the DATA FORMAT section of `setup/daily-email-check.md`. Always copy `data` into `backup` first.

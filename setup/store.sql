@@ -125,6 +125,38 @@ begin
   return jsonb_build_object('ok', false, 'error', 'wrong');
 end $function$;
 
+-- Saves the trips edited in the app. Goes through travel_get, so the passcode check and the lock apply here too.
+-- p_updated_at is the version the app loaded: if the row changed since then, nothing is saved ('conflict').
+-- Finished trips that the app no longer receives are kept, and so are owner and accounts. The old data goes to backup.
+create or replace function public.travel_save(p_passcode text, p_trips jsonb, p_updated_at timestamptz)
+ returns jsonb
+ language plpgsql
+ security definer
+ set search_path to ''
+as $function$
+declare r public.travel_store%rowtype; chk jsonb; hidden jsonb; ts timestamptz := clock_timestamp();
+begin
+  chk := public.travel_get(p_passcode);
+  if not (chk->>'ok')::boolean then return chk; end if;
+  if p_trips is null or jsonb_typeof(p_trips) <> 'array' or octet_length(p_trips::text) > 1000000
+     or exists (select 1 from jsonb_array_elements(p_trips) t
+                where jsonb_typeof(t) <> 'object' or coalesce(t->>'id', '') = '' or jsonb_typeof(t->'items') is distinct from 'array') then
+    return jsonb_build_object('ok', false, 'error', 'bad_data');
+  end if;
+  select * into r from public.travel_store where id = 'main' for update;
+  if p_updated_at is distinct from r.updated_at then
+    return jsonb_build_object('ok', false, 'error', 'conflict');
+  end if;
+  select coalesce(jsonb_agg(x.t order by x.ord), '[]'::jsonb) into hidden
+  from jsonb_array_elements(coalesce(r.data->'trips', '[]'::jsonb)) with ordinality as x(t, ord)
+  where not exists (select 1 from jsonb_array_elements(public.travel_visible(r.data)->'trips') v where v->>'id' = x.t->>'id')
+    and not exists (select 1 from jsonb_array_elements(p_trips) n where n->>'id' = x.t->>'id');
+  update public.travel_store
+     set backup = r.data, backup_at = ts, updated_at = ts, data = jsonb_set(r.data, '{trips}', hidden || p_trips)
+   where id = 'main';
+  return jsonb_build_object('ok', true, 'updated_at', ts);
+end $function$;
+
 -- The eat lists, as { city: { kind: [places], checked: 'YYYY-MM-DD' } }. Public restaurant details only.
 create or replace function public.travel_guide_get()
  returns jsonb
@@ -141,7 +173,9 @@ as $function$
   ) t;
 $function$;
 
--- The app (anonymous browser) may call these five and nothing else.
-revoke execute on function public.travel_visible(jsonb) from public, anon, authenticated;
+-- The app (anonymous browser) may call these six and nothing else.
+revoke execute on function public.travel_visible(jsonb), public.travel_status(), public.travel_public(), public.travel_get(text),
+  public.travel_save(text, jsonb, timestamptz), public.travel_set_passcode(text), public.travel_guide_get() from public, anon, authenticated;
 grant execute on function public.travel_status(), public.travel_public(), public.travel_get(text),
+  public.travel_save(text, jsonb, timestamptz),
   public.travel_set_passcode(text), public.travel_guide_get() to anon, authenticated;

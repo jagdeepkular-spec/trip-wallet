@@ -17,6 +17,8 @@ const LOCAL = !!(window.CFG && (window.CFG.local || /YOUR-PROJECT/.test(window.C
 // Food rules (no steak, grill, burger or seafood places; no beef, pork, lamb or shellfish dishes). Off with foodRules: false in config.js.
 // Hosted copy: trips live in the page's private storage; the page cannot reach weather, map-tile or city-search services.
 const HOSTED = !!(window.CFG || {}).claudeStore;
+// Supabase copy: bookings can be added, edited and deleted here, and are saved with the passcode (travel_save).
+const CLOUD = !LOCAL && !DEMO, EDIT = LOCAL || CLOUD;
 const RULES = !LOCAL && (window.CFG || {}).foodRules !== false;
 
 const PATHS = {
@@ -116,6 +118,7 @@ async function load(pass) {
   if (pass != null) localStorage.setItem(LS.pass, pass);
   localStorage.setItem(LS.data, JSON.stringify({ data: res.data, updated_at: res.updated_at }));
   state.offline = false;
+  cloudAt = res.updated_at;
   useData(res.data, res.updated_at);
   return res;
 }
@@ -229,7 +232,7 @@ function bigCard(it, tag, opts = {}) {
 // ---------- screens ----------
 function home() {
   const n = now(), e = nextEvent(), up = upcomingItems();
-  if (!e && LOCAL) return homeLocal(n);
+  if (!e && EDIT) return homeLocal(n);
   if (!e) return header({ meta: esc(fDay(n)), h1: 'No trips<br>coming up.', sub: 'New bookings appear here after the next refresh.' }) + `<main><div class="note">Ask Claude to refresh your travel app after you book something.</div></main>`;
   const hrs = Math.round((e.t - n) / 36e5);
   const togo = hrs <= 0 ? 'Today' : hrs < 48 ? `${hrs} h to go` : `${Math.round(hrs / 24)} days to go`;
@@ -246,7 +249,7 @@ function home() {
   const right = it => itemStart(it) <= n ? (it.type === 'hotel' ? `to ${fShort(dt(it.end))}` : 'now') : fShort(itemStart(it));
   const tag = itemStart(front) <= n ? 'Now' : rel(itemStart(front), n);
   const ht = (state.data.trips || []).find(x => (x.items || []).includes(e.it));
-  return head + `<main>${wxRow(ht)}<div class="sec"><h2>Your passes</h2><button data-tab="trip">${up.length} booking${up.length === 1 ? '' : 's'}${ic('chev', 16, 2.2)}</button></div><div class="stack">${back.map(it => passRow(it, right(it))).join('')}${bigCard(front, tag)}</div>${state.updatedAt ? `<div class="small" style="text-align:center;margin-top:6px">Bookings checked ${esc(fDay(new Date(state.updatedAt)))}</div>` : ''}</main>`;
+  return head + `<main>${wxRow(ht)}<div class="sec"><h2>Your passes</h2><button data-tab="trip">${up.length} booking${up.length === 1 ? '' : 's'}${ic('chev', 16, 2.2)}</button></div><div class="stack">${back.map(it => passRow(it, right(it))).join('')}${bigCard(front, tag)}</div>${state.updatedAt ? `<div class="small" style="text-align:center;margin-top:6px">Bookings updated ${esc(fDay(new Date(state.updatedAt)))}</div>` : ''}</main>`;
 }
 
 function wxRow(ht) {
@@ -259,7 +262,7 @@ const nextTrip = () => { const today = iso(dayStart(now())); return (state.data.
 function homeLocal(n) {
   const t = nextTrip(), add = `<button class="btn" data-form="trip">${ic('plus', 18, 2.4)}Add a trip</button>`;
   if (!t) return header({ meta: esc(fDay(n)), h1: 'Where to<br>next?', sub: 'Add your trip to get a city guide, the weather for your dates, places to eat, a map and emergency numbers.', extra: `<div class="row">${add}</div>` })
-    + `<main><p class="note">${HOSTED ? 'Your trips are private to you.' : 'Your trips are kept on this phone or computer only. Nobody else can see them, and nothing is shared.'}</p></main>`;
+    + `<main><p class="note">${HOSTED || CLOUD ? 'Your trips are private to you.' : 'Your trips are kept on this phone or computer only. Nobody else can see them, and nothing is shared.'}</p></main>`;
   const d = dayDiff(dt(t.start), n);
   return header({ meta: esc(fDay(n)), h1: `${esc(t.name)},<br>${d > 1 ? `in ${d} days` : d === 1 ? 'tomorrow' : 'now'}.`, sub: `${esc(fShort(dt(t.start)))} – ${esc(fShort(dt(t.end)))} ${dt(t.end).getFullYear()}`, extra: `<div class="row"><button class="btn" data-tab="trip" data-trip="${esc(t.id)}">${ic('plus', 18, 2.4)}Add your bookings</button></div>` })
     + `<main>${wxRow(t)}<p class="note">No flight, hotel or cruise added yet. Add them from the Trip tab and they will show here as passes.</p></main>`;
@@ -267,15 +270,15 @@ function homeLocal(n) {
 
 function tripScreen() {
   const t = trip(), n = now();
-  if (!t.id) return header({ meta: 'Itinerary', h1: 'No trips<br>yet.', extra: LOCAL ? `<div class="row"><button class="btn" data-form="trip">${ic('plus', 18, 2.4)}Add a trip</button></div>` : '' }) + '<main></main>';
+  if (!t.id) return header({ meta: 'Itinerary', h1: 'No trips<br>yet.', extra: EDIT ? `<div class="row"><button class="btn" data-form="trip">${ic('plus', 18, 2.4)}Add a trip</button></div>` : '' }) + '<main></main>';
   const chips = (state.data.trips || []).map(x => `<button class="chip" data-trip="${esc(x.id)}" aria-pressed="${x.id === t.id}">${esc(x.name)}</button>`).join('');
   const days = dayDiff(dt(t.end), dt(t.start)) + 1;
-  const head = header({ meta: days === 1 ? `${esc(fDay(dt(t.start)))} ${dt(t.end).getFullYear()}` : `${esc(fShort(dt(t.start)))} – ${esc(fShort(dt(t.end)))} ${dt(t.end).getFullYear()} · ${days} days`, h1: LOCAL ? esc(t.name) + '.' : 'Your itinerary.', extra: LOCAL ? `<div class="chips">${chips}<button class="chip" data-form="trip">${ic('plus', 16, 2.4)}New trip</button></div>` : (state.data.trips || []).length > 1 ? `<div class="chips">${chips}</div>` : '' });
+  const head = header({ meta: days === 1 ? `${esc(fDay(dt(t.start)))} ${dt(t.end).getFullYear()}` : `${esc(fShort(dt(t.start)))} – ${esc(fShort(dt(t.end)))} ${dt(t.end).getFullYear()} · ${days} days`, h1: EDIT ? esc(t.name) + '.' : 'Your itinerary.', extra: EDIT ? `<div class="chips">${chips}<button class="chip" data-form="trip">${ic('plus', 16, 2.4)}New trip</button></div>` : (state.data.trips || []).length > 1 ? `<div class="chips">${chips}</div>` : '' });
   const rows = (t.items || []).map(it => ({ at: itemStart(it), html: itemCard(it, n), label: labelFor(it, n) }));
   for (const g of gaps(t)) rows.push({ at: new Date(+g.from + 1), html: `<div class="gap"><i>!</i><span><b>${esc(fShort(g.from))} – ${esc(fShort(g.to))}: nothing booked.</b> No stay found for ${dayDiff(g.to, g.from)} night${dayDiff(g.to, g.from) > 1 ? 's' : ''}.</span></div>` });
   rows.sort((a, b) => a.at - b.at);
-  const addBar = LOCAL ? `<div class="chips">${[['paste', 'mail', 'Paste booking email'], ['flight', 'plane', 'Add flight'], ['hotel', 'bed', 'Add hotel'], ['cruise', 'ship', 'Add cruise'], ['city', 'pin', 'Add city']].map(([k, i, l]) => `<button class="chip" data-form="${k}">${ic(i, 16, 2)}${l}</button>`).join('')}</div>${(t.items || []).length ? '' : '<p class="note">No bookings yet. Paste a booking email, or add your flight and hotel with the buttons above.</p>'}` : '';
-  const stopList = LOCAL && !(t.stops || []).length ? `<button class="btn light" data-deltrip="${esc(t.id)}" style="background:#fff;align-self:flex-start">Delete this trip</button>` : LOCAL ? `<div class="lab">Cities on this trip</div><section class="list">${(t.stops || []).map(s => `<div class="li"><span class="num">${ic('pin', 15, 2)}</span><span class="tx"><b>${esc(s.city)}</b><span>${esc(s.from === s.to ? fDay(dt(s.from)) : `${fShort(dt(s.from))} – ${fShort(dt(s.to))}`)}</span></span>${t.stops.length > 1 ? `<button class="copy" data-delstop="${esc(s.city)}">Remove</button>` : ''}</div>`).join('')}</section><button class="btn light" data-deltrip="${esc(t.id)}" style="background:#fff;align-self:flex-start">Delete this trip</button>` : '';
+  const addBar = EDIT ? `<div class="chips">${[['paste', 'mail', 'Paste booking email'], ['flight', 'plane', 'Add flight'], ['hotel', 'bed', 'Add hotel'], ['cruise', 'ship', 'Add cruise'], ['event', 'ticket', 'Add event'], ['city', 'pin', 'Add city']].map(([k, i, l]) => `<button class="chip" data-form="${k}">${ic(i, 16, 2)}${l}</button>`).join('')}</div>${(t.items || []).length ? '' : '<p class="note">No bookings yet. Paste a booking email, or add your flight and hotel with the buttons above.</p>'}` : '';
+  const stopList = EDIT && !(t.stops || []).length ? `<button class="btn light" data-deltrip="${esc(t.id)}" style="background:#fff;align-self:flex-start">Delete this trip</button>` : EDIT ? `<div class="lab">Cities on this trip</div><section class="list">${(t.stops || []).map(s => `<div class="li"><span class="num">${ic('pin', 15, 2)}</span><span class="tx"><b>${esc(s.city)}</b><span>${esc(s.from === s.to ? fDay(dt(s.from)) : `${fShort(dt(s.from))} – ${fShort(dt(s.to))}`)}</span></span>${t.stops.length > 1 ? `<button class="copy" data-delstop="${esc(s.city)}">Remove</button>` : ''}</div>`).join('')}</section><button class="btn light" data-deltrip="${esc(t.id)}" style="background:#fff;align-self:flex-start">Delete this trip</button>` : '';
   return head + `<main>${addBar}${rows.map(r => (r.label ? `<div class="lab">${esc(r.label)}</div>` : '') + r.html).join('')}${stopList}</main>`;
 }
 function labelFor(it, n) {
@@ -311,7 +314,7 @@ ${it.note ? `<p class="note">${esc(it.note)}</p>` : ''}
 ${it.addr ? `<div class="lab">Show this to the taxi driver</div><section class="list driver"><b>${esc(it.title)}</b><span>${esc(it.addr)}</span><div class="row"><button class="copy" data-copy="${esc(it.title + ', ' + it.addr)}">Copy address</button>${it.phone ? `<a class="copy" href="tel:${esc(it.phone.replace(/[^+\d]/g, ''))}">Call ${esc(it.phone)}</a>` : ''}</div></section>${it.addrAuto ? '<p class="note">This address was found automatically on OpenStreetMap. Check it against your booking, and correct it with Edit if it is wrong.</p>' : ''}` : ''}
 <div class="row" style="margin-top:6px"><a class="btn grow" href="${gmaps(q)}" target="_blank" rel="noopener">${ic('nav', 18)}Directions</a><a class="btn orange grow" href="${uber(q, it.lat, it.lon)}" target="_blank" rel="noopener">${ic('car', 18)}Uber</a></div>
 ${it.link ? `<a class="note" style="text-align:center;padding:10px 0;text-decoration:underline" href="${esc(it.link)}" target="_blank" rel="noopener">Open the ${esc(it.provider)} website</a>` : ''}
-${LOCAL ? `<div class="row" style="margin-top:2px">${it.type === 'event' ? '' : `<button class="btn light grow" style="background:#fff" data-form="${esc(it.type)}" data-i="${+i}">Edit</button>`}<button class="btn light grow" style="background:#fff" data-delitem="1">Delete</button></div>` : ''}</main>`;
+${EDIT ? `<div class="row" style="margin-top:2px"><button class="btn light grow" style="background:#fff" data-form="${esc(it.type)}" data-i="${+i}">Edit</button><button class="btn light grow" style="background:#fff" data-delitem="1">Delete</button></div>` : ''}</main>`;
 }
 
 // Cities the user added with the search button are kept on this device only.
@@ -592,7 +595,7 @@ async function paintTripWeather(t) {
 }
 async function paintHomeWeather() {
   if (HOSTED) return;
-  const e = nextEvent(); if (!e) { if (LOCAL && nextTrip()) paintTripWeather(nextTrip()); return; }
+  const e = nextEvent(); if (!e) { if (EDIT && nextTrip()) paintTripWeather(nextTrip()); return; }
   paintTripWeather((state.data.trips || []).find(x => (x.items || []).includes(e.it)));
   const key = e.port ? e.port.name.replace(/\s*\(.*\)/, '') : e.it.city;
   const city = Object.keys(window.GUIDE || {}).find(k => key && (k === key || key.includes(k) || k.includes(key))) || (key && cityInfo(key) ? key : null); if (!city) return;
@@ -643,14 +646,16 @@ function paintMap() {
 const installBlock = () => `<div class="sec" style="margin-top:6px"><h2>Install the app</h2></div>
 ${standalone() ? '<p class="note">Installed. You are using the app version now.</p>' : installEvt ? `<button class="btn" id="install" style="align-self:flex-start">${ic('home', 18)}Install on this device</button><p class="note">Puts Trip Wallet in your Dock or Start menu and opens it in its own window.</p>` : `<p class="note"><b>Computer, Chrome or Edge:</b> click the install icon at the right end of the address bar, or open the ⋮ menu → Cast, save and share → Install page as app.<br><b>Mac, Safari:</b> File → Add to Dock.<br><b>iPhone:</b> Share → Add to Home Screen. <b>Android:</b> ⋮ menu → Add to Home screen.</p>`}`;
 
-// ---------- friends' copy: my trips, forms and backup ----------
+// ---------- my trips, forms and backup ----------
+const tripRows = () => (state.data.trips || []).map(t => `<div class="li"><span class="num">${ic('cal', 15, 2)}</span><button class="tx rowbtn" data-tab="trip" data-trip="${esc(t.id)}"><b>${esc(t.name)}</b><span>${esc(fShort(dt(t.start)))} – ${esc(fShort(dt(t.end)))} ${dt(t.end).getFullYear()} · ${(t.items || []).length} booking${(t.items || []).length === 1 ? '' : 's'}</span></button><button class="copy" data-deltrip="${esc(t.id)}">Delete</button></div>`).join('');
+const backupRow = () => `<div class="row" style="margin-top:0"><button class="btn light" id="backup" style="background:#fff">Save a backup file</button><label class="btn light" style="background:#fff;cursor:pointer">Restore from a backup<input type="file" id="restore" accept="application/json,.json" hidden></label></div>`;
 function more() {
   const trips = state.data.trips || [];
   const head = header({ meta: HOSTED ? 'Private to your Claude account' : 'Kept on this phone or computer only', h1: `${trips.length ? 'Your trips,' : 'No trips yet,'}<br>your wallet.`, extra: `<div class="row"><button class="btn" data-form="trip">${ic('plus', 18, 2.4)}Add a trip</button></div>` });
-  const rows = trips.map(t => `<div class="li"><span class="num">${ic('cal', 15, 2)}</span><button class="tx rowbtn" data-tab="trip" data-trip="${esc(t.id)}"><b>${esc(t.name)}</b><span>${esc(fShort(dt(t.start)))} – ${esc(fShort(dt(t.end)))} ${dt(t.end).getFullYear()} · ${(t.items || []).length} booking${(t.items || []).length === 1 ? '' : 's'}</span></button><button class="copy" data-deltrip="${esc(t.id)}">Delete</button></div>`).join('');
+  const rows = tripRows();
   return head + `<main>${rows ? `<div class="sec"><h2>My trips</h2></div><section class="list">${rows}</section>` : ''}
 <div class="sec" style="margin-top:6px"><h2>Backup</h2></div>
-<div class="row" style="margin-top:0"><button class="btn light" id="backup" style="background:#fff">Save a backup file</button><label class="btn light" style="background:#fff;cursor:pointer">Restore from a backup<input type="file" id="restore" accept="application/json,.json" hidden></label></div>
+${backupRow()}
 <p class="note">${HOSTED ? 'Your trips are stored with this page, so your phone and computer show the same bookings. Restoring a backup replaces the trips shown here.' : 'Your trips live only in this browser. Clearing the browser’s data, or changing phone, loses them, so save a backup file now and then. Restoring a backup replaces the trips shown here.'}</p>
 ${HOSTED ? '' : installBlock()}
 <div class="sec" style="margin-top:6px"><h2>Privacy</h2></div>
@@ -669,7 +674,8 @@ function formScreen() {
   else if (f.kind === 'city') { h1 = 'Add a city.'; body = cityPick('Which city?') + two(inp('from', 'Arrive', 'type="date" required'), inp('to', 'Leave', 'type="date" required')); }
   else if (f.kind === 'paste') { h1 = 'Paste your<br>booking email.'; body = `<div><label for="f-text">Booking email text</label><textarea id="f-text" name="text" rows="11" required placeholder="Open the booking email, select all of it, copy, and paste it here."></textarea></div><p class="note">Works with flight, hotel and cruise confirmations. The text is read on this phone or computer only and is not sent anywhere. You check the details on the next screen before anything is saved.</p>`; }
   else if (f.kind === 'hotel') { h1 = f.i != null ? 'Edit hotel.' : 'Add a hotel.'; body = inp('title', 'Hotel name', 'required maxlength="80" placeholder="As written on your booking"', v.title) + citySel('City') + two(inp('start', 'Check-in', 'type="date" required', d10(v.start) || s0.from), inp('end', 'Check-out', 'type="date" required', d10(v.end) || s0.to)) + inp('ref', 'Booking number (optional)', 'maxlength="40" autocomplete="off"', v.ref) + inp('detail', 'Guests and rooms (optional)', 'maxlength="60" placeholder="e.g. 2 adults · 1 room"', v.detail) + inp('addr', 'Address (optional)', 'maxlength="160" placeholder="Leave empty and the app will try to find it"', v.addrAuto ? '' : v.addr) + inp('phone', 'Hotel phone (optional)', 'type="tel" maxlength="30"', v.phone); }
-  else if (f.kind === 'flight') { const [a, b] = (v.title || '').split(' → '); h1 = f.i != null ? 'Edit flight.' : 'Add a flight.'; body = two(inp('fromc', 'From', 'required maxlength="40" placeholder="e.g. Delhi"', a), inp('toc', 'To', 'required maxlength="40" placeholder="e.g. Paris"', b)) + two(inp('date', 'Date', 'type="date" required', d10(v.start) || s0.from), inp('time', 'Departs', 'type="time" required', tm(v.start))) + two(inp('airline', 'Airline', 'maxlength="40" placeholder="e.g. Air India"', v.provider === 'Flight' ? '' : v.provider), inp('flight', 'Flight number', 'maxlength="12" placeholder="e.g. AI 143"', v.flight)) + inp('via', 'Stops on the way (optional)', 'maxlength="40" placeholder="e.g. Doha"', v.via) + inp('ref', 'Booking reference (optional)', 'maxlength="40" autocomplete="off"', (v.refs || [])[0]); }
+  else if (f.kind === 'flight') { const [a, b] = (v.title || '').split(' → '); h1 = f.i != null ? 'Edit flight.' : 'Add a flight.'; body = two(inp('fromc', 'From', 'required maxlength="40" placeholder="e.g. Delhi"', a), inp('toc', 'To', 'required maxlength="40" placeholder="e.g. Paris"', b)) + two(inp('date', 'Date', 'type="date" required', d10(v.start) || s0.from), inp('time', 'Departs', 'type="time" required', tm(v.start))) + two(inp('airline', 'Airline', 'maxlength="40" placeholder="e.g. Air India"', v.provider === 'Flight' ? '' : v.provider), inp('flight', 'Flight number', 'maxlength="12" placeholder="e.g. AI 143"', v.flight)) + inp('via', 'Stops on the way (optional)', 'maxlength="40" placeholder="e.g. Doha"', v.via) + ((v.bookings || []).length ? v.bookings.map((b, k) => two(inp('bref' + k, `${esc(b.who)}: reference`, 'maxlength="40" autocomplete="off"', b.ref), inp('bnote' + k, 'Seat or note', 'maxlength="60"', b.note))).join('') : inp('ref', 'Booking reference (optional)', 'maxlength="40" autocomplete="off"', (v.refs || [])[0])); }
+  else if (f.kind === 'event') { h1 = f.i != null ? 'Edit event.' : 'Add an event.'; body = inp('title', 'Event name', 'required maxlength="80" placeholder="e.g. Coldplay concert"', v.title) + inp('place', 'Venue and city', 'required maxlength="100"', v.place) + two(inp('date', 'Date', 'type="date" required', d10(v.start) || s0.from || (t && t.start)), inp('time', 'Starts', 'type="time" required', tm(v.start))) + two(inp('tickets', 'Tickets (optional)', 'type="number" min="1" max="99"', v.tickets), inp('detail', 'Seats or stand (optional)', 'maxlength="60"', v.detail)) + inp('line', 'Booked with (optional)', 'maxlength="40" placeholder="e.g. BookMyShow"', v.provider === 'Event' ? '' : v.provider) + inp('ref', 'Booking ID (optional)', 'maxlength="40" autocomplete="off"', v.ref); }
   else { h1 = f.i != null ? 'Edit cruise.' : 'Add a cruise.'; body = inp('title', 'Ship name', 'required maxlength="60"', v.title) + inp('line', 'Cruise line (optional)', 'maxlength="40"', v.provider === 'Cruise' ? '' : v.provider) + citySel('Sails from') + two(inp('date', 'Sails on', 'type="date" required', d10(v.start) || s0.from), inp('time', 'At', 'type="time"', tm(v.start))) + two(inp('rdate', 'Returns on', 'type="date" required', d10(v.end) || s0.to), inp('rtime', 'At', 'type="time"', tm(v.end))) + inp('ref', 'Reservation number (optional)', 'maxlength="40" autocomplete="off"', v.ref) + inp('detail', 'Cabin and guests (optional)', 'maxlength="60" placeholder="e.g. Cabin 8042 · 2 guests"', v.detail); }
   return header({ meta: `<button class="back" data-cancel="1">${ic('chev', 16, 2.4)}Back</button>`, h1, sub: t && f.kind !== 'trip' ? esc(t.name) : '' }) + `<main><form id="twform" class="form" autocomplete="off"><div class="err" id="f-err" role="alert" hidden></div>${f.pre ? `<p class="tip"><b>Filled in from your email${f.of > 1 ? ` · booking ${f.n} of ${f.of}` : ''}.</b> Check every detail against the email before you save. Boxes left empty could not be read.</p>` : ''}${body}<div class="row" style="margin-top:10px"><button class="btn grow" type="submit">${f.kind === 'paste' ? 'Read it' : 'Save'}</button><button class="btn light" type="button" data-cancel="1" style="background:#fff">Cancel</button></div></form></main>`;
 }
@@ -688,7 +694,35 @@ function saveLocal() {
   }
   d.trips.sort((a, b) => dt(a.start) - dt(b.start));
   if (HOSTED) return storeSave(d);
+  if (CLOUD) return cloudSave(d);
   localStorage.setItem(LS.my, JSON.stringify(d));
+}
+// Supabase copy: sends the trips with the passcode. The server refuses the save when the bookings changed since they
+// were loaded (another device, or the daily email check), and the app then shows the newer ones.
+let cloudAt = null, cloudQueue = Promise.resolve(), cloudBad = false;
+function cloudSave(d) {
+  const trips = JSON.parse(JSON.stringify(d.trips));
+  cloudQueue = cloudQueue.then(async () => {
+    if (cloudBad) return;
+    const pass = localStorage.getItem(LS.pass);
+    let r = null;
+    try { r = await rpc('travel_save', { p_passcode: pass, p_trips: trips, p_updated_at: cloudAt }); } catch (e) {}
+    if (r && r.ok) {
+      cloudAt = state.updatedAt = r.updated_at; state.offline = false;
+      localStorage.setItem(LS.data, JSON.stringify({ data: { ...state.data, trips }, updated_at: cloudAt }));
+      if (state.saveErr) { state.saveErr = ''; if (!state.form) render(); }
+      return;
+    }
+    // Not saved: drop any later queued change too, and go back to what the server (or the last good copy) has.
+    cloudBad = true;
+    const msg = r && r.error === 'conflict' ? 'Your bookings had changed somewhere else, so your last change was not saved. The newest ones are shown: please make the change again.' : 'Your last change was not saved. Check your connection and try again.';
+    const tid = state.trip;
+    try { const x = await load(pass); if (!x.ok) throw 0; }
+    catch (e) { const c = JSON.parse(localStorage.getItem(LS.data) || 'null'); if (c) useData(c.data, c.updated_at); state.offline = true; }
+    if ((state.data.trips || []).some(t => t.id === tid)) state.trip = tid;
+    state.saveErr = msg; state.detail = null; state.form = null; render();
+    setTimeout(() => { cloudBad = false; }, 0);
+  });
 }
 // Hosted copy: one document, trips/main = { json: the trips as text, updated_at }.
 let store = null, storeQueue = Promise.resolve();
@@ -752,10 +786,15 @@ async function submitForm(form) {
       }
     } else if (f.kind === 'flight') {
       it = { ...old, type: 'flight', provider: g('airline') || 'Flight', title: `${g('fromc')} → ${g('toc')}`, start: `${g('date')}T${g('time')}`, flight: g('flight'), via: g('via'), refs: g('ref') ? [g('ref')] : [], city: g('toc') };
+      if ((old.bookings || []).length) { it.refs = old.refs; it.bookings = old.bookings.map((b, k) => ({ ...b, ref: g('bref' + k), note: g('bnote' + k) })); }
+    } else if (f.kind === 'event') {
+      const moved = g('place') !== old.place;
+      it = { ...old, type: 'event', provider: g('line') || 'Event', title: g('title'), start: `${g('date')}T${g('time')}`, place: g('place'), city: moved ? g('place').split(',').pop().trim() : old.city, tickets: +g('tickets') || undefined, detail: g('detail'), ref: g('ref') };
+      if (moved) { delete it.lat; delete it.lon; }
     } else {
       const start = `${g('date')}T${g('time') || '17:00'}`, end = `${g('rdate')}T${g('rtime') || '07:00'}`;
       if (end <= start) return fail('The return has to be after the sailing date.');
-      it = { ...old, type: 'cruise', provider: g('line') || 'Cruise', title: g('title'), start, end, ref: g('ref'), detail: g('detail'), city: g('city'), lat: stop.lat, lon: stop.lon };
+      it = { ...old, type: 'cruise', provider: g('line') || 'Cruise', title: g('title'), start, end, ref: g('ref'), detail: g('detail'), city: g('city'), lat: stop.lat ?? (g('city') === old.city ? old.lat : undefined), lon: stop.lon ?? (g('city') === old.city ? old.lon : undefined) };
       delete it.nights;
     }
     if (f.i != null) t.items[f.i] = it; else t.items.push(it);
@@ -877,10 +916,11 @@ function accounts() {
   const words = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight'];
   const head = header({
     meta: 'Read-only · nothing is changed on these sites', h1: `${words[acc.length] || acc.length} source${acc.length === 1 ? '' : 's'},<br>one wallet.`,
-    extra: `<div class="row" style="align-items:center"><button class="btn" id="refresh">${ic('sync', 16, 2.2)}Check again</button><span style="font-size:14px;font-weight:500">${state.updatedAt ? 'Bookings checked ' + esc(fDay(new Date(state.updatedAt))) : DEMO ? 'Demo data' : ''}</span></div>`
+    extra: `<div class="row" style="align-items:center"><button class="btn" id="refresh">${ic('sync', 16, 2.2)}Check again</button><span style="font-size:14px;font-weight:500">${state.updatedAt ? 'Bookings updated ' + esc(fDay(new Date(state.updatedAt))) : DEMO ? 'Demo data' : ''}</span></div>`
   });
   const stack = acc.map((a, i) => { const [bg, fg, sub] = cols[i % cols.length], last = i === acc.length - 1; return `<${a.url ? `a href="${esc(a.url)}" target="_blank" rel="noopener"` : 'div'} class="pass" style="background:${bg};color:${fg};border-radius:${last ? '26px' : '26px 26px 0 0'};padding-bottom:${last ? '14px' : '34px'}${last ? ';box-shadow:0 -6px 20px rgba(27,18,54,.12)' : ''}">${ic(a.icon || 'link', 22)}<span style="flex:1;min-width:0"><span class="t" style="font-size:17px">${esc(a.name)}</span><span class="s" style="color:${sub}">${esc(a.note || '')}</span></span><span class="r" style="display:flex;align-items:center;gap:4px;font-size:13px">${ic('check', 16, 2.4)}${esc(a.checked ? fShort(dt(a.checked)) : 'Linked')}</span></${a.url ? 'a' : 'div'}>`; }).join('');
-  return head + `<main><div class="sec"><h2>Where bookings come from</h2></div><div class="stack">${stack}</div>
+  const mine = CLOUD ? `<div class="sec"><h2>My trips</h2><button data-form="trip">Add a trip${ic('plus', 16, 2.2)}</button></div>${tripRows() ? `<section class="list">${tripRows()}</section>` : ''}<div class="sec" style="margin-top:6px"><h2>Backup</h2></div>${backupRow()}<p class="note">Changes you make here are saved to your private database and show on every device. Restoring a backup replaces the trips shown here.</p>` : '';
+  return head + `<main>${mine}<div class="sec"><h2>Where bookings come from</h2></div><div class="stack">${stack}</div>
 <p class="note" style="margin-top:8px">Airlines, hotels and cruise lines don’t let an app sign in for you. Booking emails in your two Gmail inboxes are checked every morning at 9. For anything else, ask Claude to “refresh my travel app”.</p>
 ${installBlock()}
 ${DEMO || state.open ? '' : `<button class="btn light" id="lock" style="background:#fff;align-self:flex-start">${ic('lock', 18)}Lock this device</button>`}</main>`;
@@ -899,7 +939,7 @@ function render() {
 }
 app.addEventListener('click', async ev => {
   const b = ev.target.closest('[data-place],[data-pick],[data-share],[data-veg],[data-cu],[data-es],[data-loc],#install,[data-search],[data-add],[data-remove],[data-copy],[data-item],[data-back],[data-tab],[data-trip],[data-city],[data-gt],[data-pt],#refresh,#lock,[data-form],[data-cancel],[data-find],[data-pickcity],[data-delitem],[data-deltrip],[data-delstop],#backup'); if (!b) return;
-  if (LOCAL) {
+  if (EDIT) {
     if (b.dataset.cancel) { state.form = null; return render(); }
     if (b.dataset.form) {
       const edit = b.dataset.i != null, tid = edit ? (state.detail || '').split('|')[0] : trip().id, kind = tid ? b.dataset.form : 'trip';
@@ -976,7 +1016,7 @@ app.addEventListener('click', async ev => {
 app.addEventListener('keydown', ev => { if (ev.key === 'Enter' && ev.target.id === 'f-cityq') { ev.preventDefault(); const b = $('[data-find]'); if (b) b.click(); } });
 app.addEventListener('change', async ev => {
   if (ev.target.id !== 'restore' || !ev.target.files[0]) return;
-  try { const d = JSON.parse(await ev.target.files[0].text()); if (!d || !Array.isArray(d.trips) || d.trips.some(t => !t || !t.id || !Array.isArray(t.items))) throw 0; useData({ owner: d.owner || 'Me', trips: d.trips }, null); saveLocal(); state.tab = 'home'; render(); }
+  try { const d = JSON.parse(await ev.target.files[0].text()); if (!d || !Array.isArray(d.trips) || d.trips.some(t => !t || !t.id || !Array.isArray(t.items))) throw 0; useData({ owner: d.owner || 'Me', trips: d.trips, ...(CLOUD ? { owner: state.data.owner, accounts: state.data.accounts } : {}) }, CLOUD ? state.updatedAt : null); saveLocal(); state.tab = 'home'; render(); }
   catch (e) { ev.target.parentNode.firstChild.textContent = 'That file is not a Trip Wallet backup'; }
 });
 app.addEventListener('submit', async ev => {
@@ -1034,7 +1074,7 @@ async function start() {
   }
   if (LOCAL) { let d = null; try { d = JSON.parse(localStorage.getItem(LS.my) || 'null'); } catch (e) {} useData(d && Array.isArray(d.trips) ? d : { owner: 'Me', trips: [] }, null); return render(); }
   const pass = localStorage.getItem(LS.pass), cached = localStorage.getItem(LS.data);
-  const fromCache = () => { if (!cached) return false; const c = JSON.parse(cached); state.offline = true; useData(c.data, c.updated_at); render(); return true; };
+  const fromCache = () => { if (!cached) return false; const c = JSON.parse(cached); state.offline = true; cloudAt = c.updated_at; useData(c.data, c.updated_at); render(); return true; };
   let s;
   try { s = await rpc('travel_status'); }
   catch (e) { if (fromCache()) return; return lockScreen('enter', 'Could not reach the server. Check your connection and try again.'); }

@@ -38,7 +38,8 @@ STEPS
    only if the email clearly gives a newer time, date, seat or status. Ignore trips that ended before today.
 4. If something is new or changed, build the new JSON: start from the exact current data and change only what the
    emails support. Then save it in ONE statement that also keeps a backup:
-   update public.travel_store set backup = data, backup_at = now(), updated_at = now(), data = $json$<the full new JSON>$json$::jsonb where id = 'main' returning jsonb_array_length(data->'trips') as trips;
+   update public.travel_store set backup = data, backup_at = now(), updated_at = now(), data = $json$<the full new JSON>$json$::jsonb where id = 'main' and updated_at = '<the updated_at you read in step 1>' returning jsonb_array_length(data->'trips') as trips;
+   If it returns no row, the owner edited the bookings meanwhile: go back to step 1 and start from the new data.
    Then check: select (select count(*) from jsonb_array_elements(data->'trips') t, jsonb_array_elements(t->'items') i) as items_now, (select count(*) from jsonb_array_elements(backup->'trips') t, jsonb_array_elements(t->'items') i) as items_before from public.travel_store where id = 'main';
    items_now must be greater than or equal to items_before. If it is lower, or the update failed part-way, restore
    at once with: update public.travel_store set data = backup where id = 'main' and backup is not null; and report
