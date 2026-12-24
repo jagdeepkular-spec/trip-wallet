@@ -321,12 +321,12 @@ const stopCity = c => { for (const t of (state.data || {}).trips || []) for (con
 const cityInfo = c => (window.GUIDE || {})[c] || customCities().find(x => x.name === c) || stopCity(c);
 function cities(t) {
   const a = (t.stops || []).map(s => s.city).filter((c, i, arr) => ((window.GUIDE || {})[c] || stopCity(c)) && arr.indexOf(c) === i);
-  if (HOSTED) for (const x of state.data.trips || []) if ((x.end || '') >= iso(now())) for (const s of x.stops || []) if (cityInfo(s.city) && !a.includes(s.city)) a.push(s.city);
+  if (HOSTED || !LOCAL) for (const x of state.data.trips || []) if ((x.end || '') >= iso(now())) for (const s of x.stops || []) if (cityInfo(s.city) && !a.includes(s.city)) a.push(s.city);
   customCities().forEach(x => { if (!a.includes(x.name)) a.push(x.name); });
   return a;
 }
 function stopFor(t, c) {
-  const s = (t.stops || []).find(x => x.city === c) || (HOSTED && (state.data.trips || []).flatMap(x => x.stops || []).find(x => x.city === c)); if (s) return s;
+  const s = (t.stops || []).find(x => x.city === c) || ((HOSTED || !LOCAL) && (state.data.trips || []).flatMap(x => x.stops || []).find(x => x.city === c)); if (s) return s;
   const d = dayStart(now()); return { city: c, from: iso(d), to: iso(addDays(d, 3)), added: true };
 }
 const guideRow = (name, note, badge, href) => `<div class="li"><span class="num">${badge}</span><span class="tx"><b>${esc(name)}</b><span>${esc(note)}</span></span><a class="go" href="${href}" target="_blank" rel="noopener" aria-label="Open ${esc(name)}">${ic('nav', 16)}</a></div>`;
@@ -337,7 +337,7 @@ const fCount = n => n >= 10000 ? `${Math.round(n / 1000)}k` : n >= 1000 ? `${(n 
 // Distances are measured from you when you are in the city, otherwise from your hotel there, otherwise from the centre.
 function eatBase(c, g, t) {
   if (state.loc && hav(state.loc, g) <= 80) return { p: state.loc, label: 'from you' };
-  const n = now(), hs = (HOSTED ? (state.data.trips || []).flatMap(x => x.items || []) : t.items || []).filter(it => it.type === 'hotel' && it.city === c && it.lat != null);
+  const n = now(), hs = (HOSTED || !LOCAL ? (state.data.trips || []).flatMap(x => x.items || []) : t.items || []).filter(it => it.type === 'hotel' && it.city === c && it.lat != null);
   const h = hs.find(it => itemStart(it) <= n && itemEnd(it) >= n) || hs.find(it => itemEnd(it) >= n) || hs[0];
   if (h) return { p: h, label: 'from ' + h.title.replace(/ (Barcelona|Hotel|Resort).*$/i, '').trim() };
   return { p: g, label: 'from the centre' };
@@ -881,7 +881,7 @@ function accounts() {
   });
   const stack = acc.map((a, i) => { const [bg, fg, sub] = cols[i % cols.length], last = i === acc.length - 1; return `<${a.url ? `a href="${esc(a.url)}" target="_blank" rel="noopener"` : 'div'} class="pass" style="background:${bg};color:${fg};border-radius:${last ? '26px' : '26px 26px 0 0'};padding-bottom:${last ? '14px' : '34px'}${last ? ';box-shadow:0 -6px 20px rgba(27,18,54,.12)' : ''}">${ic(a.icon || 'link', 22)}<span style="flex:1;min-width:0"><span class="t" style="font-size:17px">${esc(a.name)}</span><span class="s" style="color:${sub}">${esc(a.note || '')}</span></span><span class="r" style="display:flex;align-items:center;gap:4px;font-size:13px">${ic('check', 16, 2.4)}${esc(a.checked ? fShort(dt(a.checked)) : 'Linked')}</span></${a.url ? 'a' : 'div'}>`; }).join('');
   return head + `<main><div class="sec"><h2>Where bookings come from</h2></div><div class="stack">${stack}</div>
-<p class="note" style="margin-top:8px">Airlines, hotels and cruise lines don’t let an app sign in for you. Booking emails in your Gmail inbox are checked every morning at 8. For anything else, ask Claude to “refresh my travel app”.</p>
+<p class="note" style="margin-top:8px">Airlines, hotels and cruise lines don’t let an app sign in for you. Booking emails in your two Gmail inboxes are checked every morning at 9. For anything else, ask Claude to “refresh my travel app”.</p>
 ${installBlock()}
 ${DEMO || state.open ? '' : `<button class="btn light" id="lock" style="background:#fff;align-self:flex-start">${ic('lock', 18)}Lock this device</button>`}</main>`;
 }
