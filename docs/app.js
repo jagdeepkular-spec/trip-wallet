@@ -551,7 +551,7 @@ function paintLinks() {
   if (state.guideTab === 'top') el.innerHTML = guideRow('Top sights', 'Open the list in Google Maps', 1, gsearch('top sights in ' + dest)) + guideRow('Museums and galleries', 'Open the list in Google Maps', 2, gsearch('museums in ' + dest)) + guideRow('Parks and viewpoints', 'Open the list in Google Maps', 3, gsearch('parks and viewpoints in ' + dest));
   if (state.guideTab === 'eat') el.innerHTML = guideRow(state.veg ? 'Vegetarian restaurants' : 'Best restaurants', 'Open the list in Google Maps', ic('food', 16), gsearch((state.veg ? 'vegetarian restaurants in ' : 'best restaurants in ') + dest)) + guideRow('Indian restaurants', 'Open the list in Google Maps', ic('food', 16), gsearch('indian restaurants in ' + dest));
 }
-// Fills up the sights list when Wikivoyage has few: returns [{ name, note }].
+// Well-known places around the centre, for the sights list: [{ id, name, note, links, sight }].
 async function wikiPlaces(c, g) {
   // Wikidata: things with a location within 8 km, ranked by how many language editions write about them.
   const q = `SELECT ?item ?itemLabel ?itemDescription ?links WHERE { SERVICE wikibase:around { ?item wdt:P625 ?loc . bd:serviceParam wikibase:center "Point(${g.lon} ${g.lat})"^^geo:wktLiteral . bd:serviceParam wikibase:radius "8" . } ?item wikibase:sitelinks ?links . FILTER(?links > 12) SERVICE wikibase:label { bd:serviceParam wikibase:language "en". } } ORDER BY DESC(?links) LIMIT 150`;
@@ -560,10 +560,9 @@ async function wikiPlaces(c, g) {
   const bad = /\b(city|town|village|comune|commune|municipality|capital|province|prefecture|district|region|state|duchy|republic|kingdom|empire|council|university|institute|academy|college|school|station|football|stadium|club|team|league|airport|airline|company|county|neighbou?rhood|suburb|quarter|election|conspiracy|war|battle|siege|treaty|newspaper|river|island|festival|olympics|championships?|language|agency|organi[sz]ation|intergovernmental|attacks?|terrorist|games|olympiad|tournament|competition|revolution|massacre|riots?|uprising|dynasty|government|ministry|political|party|bank|corporation|manufacturer|brand|publisher|magazine|broadcaster|channel|film|album|song|novel|painting|sculpture by|agreement|protocol|conference|summit|exposition|world's fair|family|people|ethnic|dialect|cuisine|dish|disaster|fire|crash|accident|earthquake|flood|pandemic|strike|protests?|incident|bombing|shooting|murder|trial|coup|law|constitution|declaration|code|standard|award|prize|order of|medal)\b/i;
   // Things a visitor can actually go to are listed first.
   const sight = /museum|gallery|tower|cathedral|church|basilica|chapel|abbey|monastery|temple|mosque|synagogue|shrine|pagoda|palace|castle|fort|citadel|monument|memorial|landmark|statue|fountain|arch\b|gate\b|bridge|square|plaza|piazza|park|garden|zoo|aquarium|beach|promenade|boulevard|avenue|street|market|bazaar|theatre|theater|opera|concert hall|library|observatory|viewpoint|hill|mountain|lake|waterfall|canal|harbou?r|pier|lighthouse|ruins|archaeolog|amphitheat|aqueduct|mausoleum|tomb|cemetery|old town|historic|heritage|attraction|building|skyscraper|house|villa|hall\b|cable car|funicular/i;
-  let places = j.results.bindings.map(x => ({ name: x.itemLabel.value, note: (x.itemDescription || {}).value || 'Place of interest' }))
+  const places = j.results.bindings.map(x => ({ id: x.item.value.split('/').pop(), links: +x.links.value, name: x.itemLabel.value, note: (x.itemDescription || {}).value || 'Place of interest' }))
     .filter(p => p.name !== c && !/^Q\d+$/.test(p.name) && !bad.test(p.note) && !seen.has(p.name) && seen.add(p.name));
-  places = [...places.filter(p => sight.test(p.note)), ...places.filter(p => !sight.test(p.note))].slice(0, 10);
-  return places;
+  return places.map(p => ({ ...p, sight: sight.test(p.note) }));
 }
 // The cities of the trip that are still ahead, with the dates you are there.
 const homeStops = t => { const today = iso(dayStart(now())); return ((t || {}).stops || []).filter(s => s.to >= today && cityInfo(s.city)); };

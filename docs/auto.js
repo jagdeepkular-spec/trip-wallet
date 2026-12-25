@@ -27,7 +27,7 @@ function listings(text, page) {
     }
     parts.push(part); re.lastIndex = i;
     const f = {}; for (const p of parts.slice(1)) { const e = p.indexOf('='); if (e > 0) f[p.slice(0, e).trim().toLowerCase()] = p.slice(e + 1).trim(); }
-    const x = { type: m[1].toLowerCase(), page, name: plain(f.name), text: plain(f.content || f.description), price: plain(f.price), hours: plain(f.hours), addr: plain(f.address), phone: (f.phone || '').split(/[,;/]/)[0].trim(), url: /^https?:\/\//.test(f.url || '') ? f.url.split(/\s/)[0] : '', wd: /^Q\d+$/.test(f.wikidata || '') ? f.wikidata : '', lat: parseFloat(f.lat), lon: parseFloat(f.long) };
+    const x = { type: m[1].toLowerCase(), page, name: plain(f.name), text: plain(f.content || f.description), price: plain(f.price).replace(/\s*\((?:[A-Za-z]+\.? )?20\d\d\)/g, ''), hours: plain(f.hours), addr: plain(f.address), phone: (f.phone || '').split(/[,;/]/)[0].trim(), url: /^https?:\/\//.test(f.url || '') ? f.url.split(/\s/)[0] : '', wd: /^Q\d+$/.test(f.wikidata || '') ? f.wikidata : '', lat: parseFloat(f.lat), lon: parseFloat(f.long) };
     if (x.name && !/permanently closed|closed permanently|closed down/i.test(x.text)) out.push(x);
   }
   return out;
@@ -76,20 +76,26 @@ async function osm(what, g, d) {
 }
 const tidy = s => (s || '').split(';')[0].replace(/_/g, ' ').replace(/^./, x => x.toUpperCase());
 const INDIAN = /\bindian?\b|punjab|tandoor|curry house|\bdosa|biryani|\bdhaba|bhavan/i, VEG = /vegetarian|vegan|\bveggie/i;
-const eatRow = x => { const v = VEG.test(`${x.name} ${x.text}`); return { n: x.name, k: INDIAN.test(`${x.name} ${x.text}`) ? 'Indian' : 'Restaurant', a: x.addr, p: x.price.length < 40 ? x.price : '', t: x.text, ph: x.phone, w: x.url, ...(x.lat ? { la: x.lat, lo: x.lon } : {}), ...(x.hours ? { hr: x.hours } : {}), ...(v ? { vo: 1 } : {}), pick: 1 }; };
+const eatRow = x => { const v = VEG.test(`${x.name} ${x.text}`); return { n: x.name, k: INDIAN.test(`${x.name} ${x.text.slice(0, 60)}`) ? 'Indian' : 'Restaurant', a: x.addr, p: x.price.length < 40 ? x.price : '', t: x.text, ph: x.phone, w: x.url, ...(x.lat ? { la: x.lat, lo: x.lon } : {}), ...(x.hours ? { hr: x.hours } : {}), ...(v ? { vo: 1 } : {}), pick: 1 }; };
 const osmRow = x => { const dv = x.t['diet:vegetarian'], dg = x.t['diet:vegan']; return { n: x.name, k: tidy(x.t.cuisine) || (x.type === 'cafe' ? 'Café' : 'Restaurant'), a: x.addr, ph: x.phone, w: x.url, la: x.lat, lo: x.lon, ...(x.hours ? { hr: x.hours } : {}), ...(dg === 'only' ? { v: 'vegan' } : dv === 'only' ? { v: 'veg' } : dv === 'yes' ? { vo: 1 } : {}), ...(dg === 'yes' ? { vg: 1 } : {}) }; };
 const uniq = l => { const s = new Set(); return l.filter(x => { const k = x.n.toLowerCase(); return s.has(k) ? false : s.add(k); }); };
 
 const PARTS = {
-  // Sights and things to do, best known first.
+  // Sights and things to do, best known first. Big cities are covered by Wikidata too, as Wikivoyage splits them over many pages.
   async see(city, g, voy, wiki) {
     let partial = false; const l = await voy().catch(() => { partial = true; return []; }), n = await fame(l).catch(() => ({}));
-    const rank = k => l.filter(x => x.type === k && x.name.toLowerCase() !== city.toLowerCase()).map((x, i) => ({ x, i, f: n[x.wd] || 0 })).sort((a, b) => b.f - a.f || a.i - b.i);
-    const row = ({ x }) => [x.name, brief(x.text) || x.addr || 'Place of interest', x.lat && !x.wd ? `${x.lat},${x.lon}` : ''];
-    const sights = rank('see'), top = sights.slice(0, 10).map(row), names = new Set(top.map(r => r[0].toLowerCase()));
-    if (top.length < 8) for (const p of await wiki(city, g).catch(() => [])) if (top.length < 10 && !names.has(p.name.toLowerCase())) { names.add(p.name.toLowerCase()); top.push([p.name, p.note.replace(/^./, c => c.toUpperCase()), '']); }
-    const must = rank('do').slice(0, 8).map(row);
-    for (const s of sights.slice(10)) if (must.length < 6) must.push(row(s));
+    const known = await wiki(city, g).catch(() => []);
+    for (const p of known) n[p.id] = p.links;
+    const own = x => x.name.toLowerCase() !== city.toLowerCase();
+    const best = list => list.map((x, i) => ({ x, i, f: n[x.wd] || 0 })).sort((a, b) => b.f - a.f || !!b.x.text - !!a.x.text || a.i - b.i).map(o => o.x);
+    const see = l.filter(x => x.type === 'see' && own(x)), ids = new Set(l.map(x => x.wd).filter(Boolean)), called = new Set(l.map(x => x.name.toLowerCase()));
+    const more = known.filter(p => p.sight && !ids.has(p.id) && !called.has(p.name.toLowerCase())).map(p => ({ name: p.name, text: p.note.replace(/^./, c => c.toUpperCase()), addr: '', wd: p.id }));
+    const row = x => [x.name, brief(x.text) || x.addr || 'Place of interest', x.lat && !x.wd ? `${x.lat},${x.lon}` : ''];
+    const sights = best([...see, ...more]), top = sights.slice(0, 12).map(row);
+    // Classes and schools are listed under "do" as well; one theatre after another is not much of a list either.
+    let shows = 0;
+    const must = best(l.filter(x => x.type === 'do' && own(x) && x.text && !/universit|college|school|institut|academy|volunteer/i.test(x.name))).filter(x => !/theat|opera|cinema/i.test(x.name) || ++shows <= 2).slice(0, 8).map(row);
+    for (const x of sights.slice(12)) if (must.length < 6) must.push(row(x));
     if (!top.length) throw new Error('no sights');
     return { top, must, partial };
   },
