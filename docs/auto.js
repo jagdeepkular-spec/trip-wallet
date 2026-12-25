@@ -94,7 +94,7 @@ const PARTS = {
     const sights = best([...see, ...more]), top = sights.slice(0, 12).map(row);
     // Classes and schools are listed under "do" as well; one theatre after another is not much of a list either.
     let shows = 0;
-    const must = best(l.filter(x => x.type === 'do' && own(x) && x.text && !/universit|college|school|institut|academy|volunteer/i.test(x.name))).filter(x => !/theat|opera|cinema/i.test(x.name) || ++shows <= 2).slice(0, 8).map(row);
+    const must = best(l.filter(x => x.type === 'do' && own(x) && x.text && !/universit|college|school|institut|academy|volunteer|fitness|\bgym\b/i.test(x.name + ' ' + x.text.slice(0, 80)))).filter(x => !/theat|opera|cinema/i.test(x.name) || ++shows <= 2).slice(0, 8).map(row);
     for (const x of sights.slice(12)) if (must.length < 6) must.push(row(x));
     if (!top.length) throw new Error('no sights');
     return { top, must, partial };
