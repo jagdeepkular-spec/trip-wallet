@@ -88,7 +88,7 @@ const PARTS = {
     for (const p of known) n[p.id] = p.links;
     const own = x => x.name.toLowerCase() !== city.toLowerCase();
     const best = list => list.map((x, i) => ({ x, i, f: n[x.wd] || 0 })).sort((a, b) => b.f - a.f || !!b.x.text - !!a.x.text || a.i - b.i).map(o => o.x);
-    const see = l.filter(x => x.type === 'see' && own(x)), ids = new Set(l.map(x => x.wd).filter(Boolean)), called = new Set(l.map(x => x.name.toLowerCase()));
+    const see = l.filter(x => x.type === 'see' && own(x)), ids = new Set(see.map(x => x.wd).filter(Boolean)), called = new Set(see.map(x => x.name.toLowerCase()));
     const more = known.filter(p => p.sight && !ids.has(p.id) && !called.has(p.name.toLowerCase())).map(p => ({ name: p.name, text: p.note.replace(/^./, c => c.toUpperCase()), addr: '', wd: p.id }));
     const row = x => [x.name, brief(x.text) || x.addr || 'Place of interest', x.lat && !x.wd ? `${x.lat},${x.lon}` : ''];
     const sights = best([...see, ...more]), top = sights.slice(0, 12).map(row);

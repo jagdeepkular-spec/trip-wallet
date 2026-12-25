@@ -16,7 +16,7 @@ HARD RULES
 - Never send, draft, label, delete or change any email. Read only.
 - In the database, touch ONLY the single row id = 'main' of table public.travel_store in Supabase project
   <YOUR SUPABASE PROJECT ID>, and only its columns data, backup, backup_at, updated_at. Never run DDL, never touch
-  any other table, never change public_read, passcode_hash, failed_attempts or locked_until.
+  any other table (except travel_guide as described under NEW CITIES), never change public_read, passcode_hash, failed_attempts or locked_until.
 - Never delete a trip or an item. Only add, or correct a field when an email clearly says it changed.
 - Never invent anything. If an email does not state a detail, leave that field out.
 - Privacy: store first names only (the usual travellers are <FIRST NAMES>). Never store surnames, ticket numbers,
@@ -51,6 +51,23 @@ STEPS
    the problem.
 5. If nothing is new or changed, only mark the check: update public.travel_store set updated_at = now() where id = 'main';
 
+NEW CITIES (rated lists)
+The app makes its own lists for a new city from free sources, without ratings. After steps 1-5, give upcoming cities
+rated ones. This step is optional work: never let it delay or break the booking steps.
+- Cities to do: the "city" of every stop in the data whose trip has not ended, except those that already have a list:
+  the cities named in docs/food.js of the app's repository, and select distinct city from public.travel_guide.
+  Do at most 2 cities a day.
+- Only for this step you may also write to public.travel_guide, and only insert rows for a city that has none:
+  insert into public.travel_guide (city, kind, rows) values ('<city exactly as in the stop>', '<kind>', $eat$[...]$eat$::jsonb)
+  on conflict (city, kind) do nothing;
+  Kinds: best (10 restaurants), indian (3), veg (6 to 8), cafe (5). Insert all the kinds of a city in one statement.
+  Each row: {"n": name, "r": Google rating as a number, "c": number of reviews, "p": "€20–30" (leave out if unknown),
+  "k": cuisine, "a": "street and number, City", "la": latitude, "lo": longitude}. In veg also "v": "veg" or "vegan" if
+  the whole place is, otherwise "options".
+- Take the details from Google Maps in the owner's browser if you can use it, otherwise from pages that state the
+  Google rating. Never guess a rating, a review count or an address. If you cannot confirm at least 6 restaurants for
+  "best", insert nothing for that city: the app's own list stays, and you try again the next day.
+
 DATA FORMAT (keep it exactly; the app reads these field names)
 - Top level: {"owner": "A B", "trips": [...], "accounts": [...]}. "owner" is shown as initials. Leave owner and
   accounts as they are, except: in the accounts entry whose name is "Email", set "checked" to today's date
@@ -60,6 +77,8 @@ DATA FORMAT (keep it exactly; the app reads these field names)
   "items": [...]}. A stop is a city where the traveller stays or calls; it gets a guide, weather and a help page.
   Put a new booking into an existing trip when its dates fall inside or next to that trip; otherwise add a new
   trip. Widen a trip's start and end if a new item falls outside them. Keep items in date order.
+- Always give a trip a stop for each city where the traveller stays or attends an event, also when a booking is only a
+  flight or a concert. The stop is what makes the app look up restaurants, sights, chemists and hospitals.
 - Stops: the app has a written guide for these city names, so use exactly these spellings and leave out lat, lon
   and country for them: Phuket, Barcelona, Palma de Mallorca, Marseille, La Spezia, Rome, Naples, Milan, Dubai,
   Vancouver. For any

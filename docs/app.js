@@ -376,8 +376,8 @@ async function loadFood() {
   try { const c = localStorage.getItem('tw_food2'); if (c) state.food = { ...(window.GUIDE_FOOD || {}), ...JSON.parse(c) }; } catch (e) {}
   try {
     const f = await rpc('travel_guide_get');
-    if (f && typeof f === 'object') { state.food = { ...(window.GUIDE_FOOD || {}), ...f }; localStorage.setItem('tw_food2', JSON.stringify(f)); if (state.data && state.tab === 'guide' && !state.detail && !state.place) render(); }
-  } catch (e) {}
+    if (f && typeof f === 'object') { state.food = { ...(window.GUIDE_FOOD || {}), ...f }; localStorage.setItem('tw_food2', JSON.stringify(f)); lookUpAll(); if (state.data && state.tab === 'guide' && !state.detail && !state.place) render(); }
+  } catch (e) { lookUpAll(); }
 }
 const shortName = n => (n || '').split(/ \| | - | – /)[0].trim();
 // Food rules for the main app: no beef, and no seafood other than fish.
@@ -559,10 +559,12 @@ async function wikiPlaces(c, g) {
   const j = await r.json(), seen = new Set();
   const bad = /\b(city|town|village|comune|commune|municipality|capital|province|prefecture|district|region|state|duchy|republic|kingdom|empire|council|university|institute|academy|college|school|station|football|stadium|club|team|league|airport|airline|company|county|neighbou?rhood|suburb|quarter|election|conspiracy|war|battle|siege|treaty|newspaper|river|island|festival|olympics|championships?|language|agency|organi[sz]ation|intergovernmental|attacks?|terrorist|games|olympiad|tournament|competition|revolution|massacre|riots?|uprising|dynasty|government|ministry|political|party|bank|corporation|manufacturer|brand|publisher|magazine|broadcaster|channel|film|album|song|novel|painting|sculpture by|agreement|protocol|conference|summit|exposition|world's fair|family|people|ethnic|dialect|cuisine|dish|disaster|fire|crash|accident|earthquake|flood|pandemic|strike|protests?|incident|bombing|shooting|murder|trial|coup|law|constitution|declaration|code|standard|award|prize|order of|medal)\b/i;
   // Things a visitor can actually go to are listed first.
-  const sight = /museum|gallery|tower|cathedral|church|basilica|chapel|abbey|monastery|temple|mosque|synagogue|shrine|pagoda|palace|castle|fort|citadel|monument|memorial|landmark|statue|fountain|arch\b|gate\b|bridge|square|plaza|piazza|park|garden|zoo|aquarium|beach|promenade|boulevard|avenue|street|market|bazaar|theatre|theater|opera|concert hall|library|observatory|viewpoint|hill|mountain|lake|waterfall|canal|harbou?r|pier|lighthouse|ruins|archaeolog|amphitheat|aqueduct|mausoleum|tomb|cemetery|old town|historic|heritage|attraction|building|skyscraper|house|villa|hall\b|cable car|funicular/i;
+  const sight = /residence|museum|gallery|tower|cathedral|church|basilica|chapel|abbey|monastery|temple|mosque|synagogue|shrine|pagoda|palace|castle|fort|citadel|monument|memorial|landmark|statue|fountain|arch\b|gate\b|bridge|square|plaza|piazza|park|garden|zoo|aquarium|beach|promenade|boulevard|avenue|street|market|bazaar|theatre|theater|opera|concert hall|library|observatory|viewpoint|hill|mountain|lake|waterfall|canal|harbou?r|pier|lighthouse|ruins|archaeolog|amphitheat|aqueduct|mausoleum|tomb|cemetery|old town|historic|heritage|attraction|building|skyscraper|house|villa|hall\b|cable car|funicular/i;
+  // Only the first words of a description say what the thing is; the rest is often where it is ("castle on the river ...").
+  const kind = p => p.note.split(/,|\s(?:in|on|at|near|by|from|located|situated|dedicated|held|that|which)\s/)[0];
   const places = j.results.bindings.map(x => ({ id: x.item.value.split('/').pop(), links: +x.links.value, name: x.itemLabel.value, note: (x.itemDescription || {}).value || 'Place of interest' }))
-    .filter(p => p.name !== c && !/^Q\d+$/.test(p.name) && !bad.test(p.note) && !seen.has(p.name) && seen.add(p.name));
-  return places.map(p => ({ ...p, sight: sight.test(p.note) }));
+    .filter(p => p.name !== c && !/^Q\d+$/.test(p.name) && !/^\d{4}\b|grand prix/i.test(p.name) && !bad.test(kind(p)) && !seen.has(p.name) && seen.add(p.name));
+  return places.map(p => ({ ...p, sight: sight.test(kind(p)) }));
 }
 // The cities of the trip that are still ahead, with the dates you are there.
 const homeStops = t => { const today = iso(dayStart(now())); return ((t || {}).stops || []).filter(s => s.to >= today && cityInfo(s.city)); };
