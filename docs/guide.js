@@ -1,5 +1,6 @@
 // City guide content. These are editor's picks written for this app, not live rankings.
-// Each city: lat/lon (for weather and the map), then three lists of [name, short note].
+// Each city: lat/lon (for weather and the map), then three lists of [name, short note, where].
+// "where" is what Google Maps gives directions to. Sights without it use the name and the city; advice without it has no directions link.
 window.GUIDE = {
   'Phuket': {
     lat: 7.8936, lon: 98.2966, country: 'Thailand',
@@ -8,8 +9,8 @@ window.GUIDE = {
       ['Old Phuket Town', 'Sino-Portuguese shophouses and cafés'],
       ['Wat Chalong', 'The island’s main temple'],
       ['Promthep Cape', 'Best known sunset point'],
-      ['Phi Phi Islands', 'Full-day boat trip'],
-      ['Phang Nga Bay', 'Limestone cliffs and James Bond Island'],
+      ['Phi Phi Islands', 'Full-day boat trip', 'Phi Phi Islands, Thailand'],
+      ['Phang Nga Bay', 'Limestone cliffs and James Bond Island', 'Phang Nga Bay, Thailand'],
       ['Kata Beach', 'Calmer than Patong, good swimming'],
       ['Karon Viewpoint', 'Three beaches in one view'],
       ['Freedom Beach', 'Quiet cove near Patong, by longtail boat'],
@@ -23,9 +24,9 @@ window.GUIDE = {
       ['Banzaan Fresh Market', 'Market and food stalls behind Jungceylon']
     ],
     must: [
-      ['Watch sunset at Promthep Cape', 'Arrive 45 minutes early'],
+      ['Watch sunset at Promthep Cape', 'Arrive 45 minutes early', 'Promthep Cape, Phuket, Thailand'],
       ['Take a longtail boat', 'Short hop to Freedom or Paradise Beach'],
-      ['Walk Old Town on Sunday evening', 'Lard Yai walking street market'],
+      ['Walk Old Town on Sunday evening', 'Lard Yai walking street market', 'Lard Yai Sunday Walking Street, Phuket, Thailand'],
       ['Try a Thai massage', 'Plenty of good shops around Patong'],
       ['Book island trips a day ahead', 'Boats leave early in the morning']
     ]
@@ -52,10 +53,10 @@ window.GUIDE = {
       ['La Boqueria Market', 'Stalls and counters for lunch']
     ],
     must: [
-      ['Book Sagrada Família tickets early', 'Timed entry sells out in summer'],
-      ['Walk Passeig de Gràcia', 'Gaudí houses and shopping'],
-      ['Evening in El Born', 'Tapas bars and narrow streets'],
-      ['Sunset from Bunkers del Carmel', 'Whole-city viewpoint'],
+      ['Book Sagrada Família tickets early', 'Timed entry sells out in summer', 'Sagrada Família, Barcelona, Spain'],
+      ['Walk Passeig de Gràcia', 'Gaudí houses and shopping', 'Passeig de Gràcia, Barcelona, Spain'],
+      ['Evening in El Born', 'Tapas bars and narrow streets', 'El Born, Barcelona, Spain'],
+      ['Sunset from Bunkers del Carmel', 'Whole-city viewpoint', 'Bunkers del Carmel, Barcelona, Spain'],
       ['Watch for pickpockets', 'Especially La Rambla and the metro']
     ]
   },
@@ -81,16 +82,16 @@ window.GUIDE = {
       ['Calanques', 'Sea cliffs, by boat from the port']
     ],
     eat: [['Vieux-Port restaurants', 'Bouillabaisse is the local dish'], ['Le Panier cafés', 'Light lunch in the old quarter']],
-    must: [['Take the little train or bus up to the basilica', 'Steep walk otherwise'], ['Aix-en-Provence is 40 minutes away', 'If you prefer a Provence town']]
+    must: [['Take the little train or bus up to the basilica', 'Steep walk otherwise', 'Notre-Dame de la Garde, Marseille, France'], ['Aix-en-Provence is 40 minutes away', 'If you prefer a Provence town', 'Aix-en-Provence, France']]
   },
   'La Spezia': {
     lat: 44.1025, lon: 9.8241, country: 'Italy',
     top: [
-      ['Cinque Terre', 'Five cliff villages by train or boat'],
-      ['Pisa', 'Leaning Tower, about an hour away'],
-      ['Florence', 'Duomo and Uffizi, about two hours away'],
-      ['Portovenere', 'Harbour village by boat'],
-      ['Lucca', 'Walled town, quieter than Pisa']
+      ['Cinque Terre', 'Five cliff villages by train or boat', 'Monterosso al Mare, Italy'],
+      ['Pisa', 'Leaning Tower, about an hour away', 'Leaning Tower of Pisa, Italy'],
+      ['Florence', 'Duomo and Uffizi, about two hours away', 'Florence Cathedral, Italy'],
+      ['Portovenere', 'Harbour village by boat', 'Portovenere, Italy'],
+      ['Lucca', 'Walled town, quieter than Pisa', 'Lucca, Italy']
     ],
     eat: [['Focaccia and pesto', 'Liguria is where both come from'], ['Seafood in Vernazza or Monterosso', 'Lunch in Cinque Terre']],
     must: [['Pick one: Cinque Terre, Pisa or Florence', 'Not enough time for all in one port day'], ['Check the last train back', 'Ship leaves in the evening']]
@@ -112,14 +113,63 @@ window.GUIDE = {
   'Naples': {
     lat: 40.8518, lon: 14.2681, country: 'Italy',
     top: [
-      ['Pompeii', 'Roman city under Vesuvius'],
-      ['Capri', 'Ferry from the port'],
+      ['Pompeii', 'Roman city under Vesuvius', 'Pompeii Archaeological Park, Italy'],
+      ['Capri', 'Ferry from the port', 'Capri, Italy'],
       ['Naples historic centre', 'Spaccanapoli and churches'],
       ['Naples Archaeological Museum', 'Pompeii’s treasures'],
-      ['Sorrento', 'Clifftop town across the bay']
+      ['Sorrento', 'Clifftop town across the bay', 'Sorrento, Italy']
     ],
     eat: [['L’Antica Pizzeria da Michele', 'Famous, simple pizza'], ['Gino e Toto Sorbillo', 'Pizza on Via dei Tribunali'], ['Gran Caffè Gambrinus', 'Coffee and sfogliatella']],
     must: [['Eat a pizza in the city where it began', 'Margherita or marinara'], ['Pick Pompeii or Capri', 'Each takes most of the day']]
+  },
+  'Dubai': {
+    lat: 25.2048, lon: 55.2708, country: 'United Arab Emirates',
+    top: [
+      ['Burj Khalifa', 'World’s tallest tower · book a timed ticket'],
+      ['Dubai Fountain', 'Evening shows on the lake by Dubai Mall'],
+      ['Museum of the Future', 'Ring-shaped museum · book ahead'],
+      ['Dubai Frame', 'Views of old and new Dubai'],
+      ['Al Fahidi Historical Neighbourhood', 'Old lanes, wind towers and small museums'],
+      ['Gold Souk', 'Gold market in Deira'],
+      ['Dubai Creek abra station', 'Cross the creek in a wooden boat'],
+      ['Palm Jumeirah', 'Palm-shaped island and its boardwalk'],
+      ['Dubai Marina Walk', 'Waterside walk among the towers'],
+      ['Jumeirah Mosque', 'Guided visits for non-Muslims'],
+      ['Dubai Miracle Garden', 'Flower garden, open in the cooler months']
+    ],
+    eat: [],
+    must: [
+      ['See the fountain after dark', 'Shows repeat through the evening', 'Dubai Fountain, Dubai, United Arab Emirates'],
+      ['Take a desert safari', 'Dunes and dinner; the operator usually collects you'],
+      ['Shop at Dubai Mall', 'Also has the aquarium and an ice rink', 'The Dubai Mall, Dubai, United Arab Emirates'],
+      ['Browse the Spice Souk', 'A short walk from the Gold Souk', 'Spice Souk, Deira, Dubai, United Arab Emirates'],
+      ['Visit Global Village', 'Evening fair with country pavilions, in the winter season', 'Global Village, Dubai, United Arab Emirates'],
+      ['Dress modestly at mosques and in old Dubai', 'Cover shoulders and knees']
+    ]
+  },
+  'Vancouver': {
+    lat: 49.2827, lon: -123.1207, country: 'Canada',
+    top: [
+      ['Stanley Park', 'Forest, seawall and totem poles'],
+      ['Granville Island Public Market', 'Food market, crafts and small ferries'],
+      ['Capilano Suspension Bridge Park', 'High bridge and treetop walk', 'Capilano Suspension Bridge Park, North Vancouver, Canada'],
+      ['Grouse Mountain', 'Gondola, snow and city views', 'Grouse Mountain, North Vancouver, Canada'],
+      ['Gastown Steam Clock', 'Oldest part of the city'],
+      ['Canada Place', 'White sails on the harbour'],
+      ['Museum of Anthropology at UBC', 'First Nations art and carvings'],
+      ['Vancouver Aquarium', 'Inside Stanley Park'],
+      ['Queen Elizabeth Park', 'Gardens, conservatory and skyline view'],
+      ['Science World', 'Hands-on science, good with children'],
+      ['Kitsilano Beach', 'Beach walk with mountain views']
+    ],
+    eat: [],
+    must: [
+      ['Walk or cycle the seawall', 'The loop around Stanley Park is about 9 km', 'Stanley Park Seawall, Vancouver, Canada'],
+      ['Ride the little ferry to Granville Island', 'Short hop across False Creek', 'Aquabus Hornby Street dock, Vancouver, Canada'],
+      ['Shop on Robson Street', 'Main downtown shopping street', 'Robson Street, Vancouver, Canada'],
+      ['Punjabi Market', 'Indian shops and sweets on Main Street', 'Punjabi Market, Main Street, Vancouver, Canada'],
+      ['Pack a rain jacket', 'January is cool and often wet']
+    ]
   },
   'Milan': {
     lat: 45.4642, lon: 9.19, country: 'Italy',
@@ -132,7 +182,7 @@ window.GUIDE = {
       ['Brera', 'Art gallery and small streets']
     ],
     eat: [['Luini', 'Panzerotti near the Duomo'], ['Navigli district', 'Aperitivo by the canals'], ['Risotto alla milanese', 'The local dish, widely served']],
-    must: [['Book The Last Supper as soon as dates open', 'Entry is timed and limited'], ['Aperitivo hour', 'Drinks with snacks from about 18:00']]
+    must: [['Book The Last Supper as soon as dates open', 'Entry is timed and limited', 'Santa Maria delle Grazie, Milan, Italy'], ['Aperitivo hour', 'Drinks with snacks from about 18:00']]
   }
 };
 

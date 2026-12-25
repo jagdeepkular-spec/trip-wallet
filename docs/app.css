@@ -194,3 +194,5 @@ nav.tabs button span{display:none}nav.tabs button[aria-current=page] span{displa
 .pin.event{background:#FFDF7E;color:var(--ink)}
 .leaflet-tooltip.nm{background:none;border:0;box-shadow:none;font:700 12px Outfit,sans-serif;color:var(--ink);padding:0 2px;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff}
 .leaflet-tooltip.nm::before{display:none}
+/* restaurant rows: details on the left, directions on the right */
+.placebtn{flex:1;min-width:0;display:flex;align-items:center;gap:12px;padding:0;min-height:56px}

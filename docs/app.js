@@ -332,7 +332,9 @@ function stopFor(t, c) {
   const s = (t.stops || []).find(x => x.city === c) || ((HOSTED || !LOCAL) && (state.data.trips || []).flatMap(x => x.stops || []).find(x => x.city === c)); if (s) return s;
   const d = dayStart(now()); return { city: c, from: iso(d), to: iso(addDays(d, 3)), added: true };
 }
-const guideRow = (name, note, badge, href) => `<div class="li"><span class="num">${badge}</span><span class="tx"><b>${esc(name)}</b><span>${esc(note)}</span></span><a class="go" href="${href}" target="_blank" rel="noopener" aria-label="Open ${esc(name)}">${ic('nav', 16)}</a></div>`;
+// href is a Google Maps directions link, or empty for advice that is not a place.
+const guideRow = (name, note, badge, href) => `<div class="li"><span class="num">${badge}</span><span class="tx"><b>${esc(name)}</b><span>${esc(note)}</span></span>${href ? `<a class="go" href="${href}" target="_blank" rel="noopener" aria-label="Directions to ${esc(name)}">${ic('nav', 16)}</a>` : ''}</div>`;
+const infoRow = text => `<div class="li"><span class="tx"><span>${esc(text)}</span></span></div>`;
 // ---------- where to eat: rating, cuisine and distance ----------
 const hav = (a, b) => { const R = 6371, r = x => x * Math.PI / 180, dLat = r(b.lat - a.lat), dLon = r(b.lon - a.lon); const h = Math.sin(dLat / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(dLon / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); };
 const fKm = k => k < 1 ? `${Math.round(k * 100) * 10} m` : k < 10 ? `${k.toFixed(1)} km` : `${Math.round(k)} km`;
@@ -416,11 +418,13 @@ function rupees(p) {
 const CUISINES = [['med', 'Mediterranean'], ['italian', 'Italian'], ['mexican', 'Mexican'], ['indian', 'Indian'], ['thai', 'Thai'], ['chinese', 'Chinese'], ['multi', 'Multi-cuisine']];
 const cuisinesFor = food => CUISINES.filter(([k]) => (food[k] || []).some(okPlace));
 const cuisineBar = (food, c) => { const cs = cuisinesFor(food), np = picksIn(c); return cs.length > 1 || np ? `<div class="chips" style="margin-top:2px"><button class="chip" data-cu="all" aria-pressed="${state.cuisine === 'all' || (state.cuisine === 'picks' && !np)}">All</button>${np ? `<button class="chip" data-cu="picks" aria-pressed="${state.cuisine === 'picks'}">${ic('heart', 16, 2.2)}My picks · ${np}</button>` : ''}${cs.map(([k, l]) => `<button class="chip" data-cu="${k}" aria-pressed="${state.cuisine === k}">${l}</button>`).join('')}</div>` : ''; };
+// What Google Maps is asked to find: the name with its address, or with the city if there is no address.
+const placeQ = (x, city) => `${x.n}, ${x.a || city}`;
 // Entries are { x: place, i: its index in food[kind], kind }.
 function foodRows(c, entries, base, max) {
   const rows = entries.map(e => ({ ...e, km: e.x.la != null ? hav(base.p, { lat: e.x.la, lon: e.x.lo }) : null }));
   rows.sort(state.eatSort === 'near' ? (a, b) => (a.km ?? 1e9) - (b.km ?? 1e9) : (a, b) => b.x.r - a.x.r || b.x.c - a.x.c);
-  return rows.slice(0, max).map(({ x, i, kind, km }) => `<button class="li rowbtn" data-place="${esc(c)}|${kind}|${i}"><span class="num" style="font-size:12px">${x.r.toFixed(1)}</span><span class="tx"><b>${esc(shortName(x.n))}${isPick(c, x) ? `<i class="pk">${ic('heart', 13, 2.4)}</i>` : ''}</b><span>${esc([kindText(x), state.veg && x.v === 'options' ? 'vegetarian dishes' : state.veg && !x.v && (x.vo || x.vg) ? (x.vo ? 'vegetarian dishes' : 'vegan dishes') : '', x.p ? `${x.p} per person` : '', `${fCount(x.c)} reviews`, km != null ? `${fKm(km)} ${base.label}` : ''].filter(Boolean).join(' · '))}</span></span><span class="go">${ic('chev', 16, 2.2)}</span></button>`).join('');
+  return rows.slice(0, max).map(({ x, i, kind, km }) => `<div class="li"><button class="rowbtn placebtn" data-place="${esc(c)}|${kind}|${i}"><span class="num" style="font-size:12px">${x.r.toFixed(1)}</span><span class="tx"><b>${esc(shortName(x.n))}${isPick(c, x) ? `<i class="pk">${ic('heart', 13, 2.4)}</i>` : ''}</b><span>${esc([kindText(x), state.veg && x.v === 'options' ? 'vegetarian dishes' : state.veg && !x.v && (x.vo || x.vg) ? (x.vo ? 'vegetarian dishes' : 'vegan dishes') : '', x.p ? `${x.p} per person` : '', `${fCount(x.c)} reviews`, km != null ? `${fKm(km)} ${base.label}` : ''].filter(Boolean).join(' · '))}</span></span></button><a class="go" href="${gmaps(placeQ(x, c))}" target="_blank" rel="noopener" aria-label="Directions to ${esc(shortName(x.n))}">${ic('nav', 16)}</a></div>`).join('');
 }
 function foodSections(c, food, base) {
   const dest = `${c}, ${(cityInfo(c) || {}).country || ''}`;
@@ -447,7 +451,7 @@ function placeScreen() {
   const { city, kind, i } = state.place, food = (state.food || {})[city] || {}, x = (food[kind] || [])[i];
   if (!x) { state.place = null; return guide(); }
   const g = cityInfo(city) || { lat: x.la, lon: x.lo }, base = eatBase(city, g, trip()), km = x.la != null ? hav(base.p, { lat: x.la, lon: x.lo }) : null;
-  const q = `${x.n}, ${city}`, uniq = a => a.map(d => d.replace(/^- /, '')).filter((d, i, l) => l.indexOf(d) === i);
+  const q = placeQ(x, city), uniq = a => a.map(d => d.replace(/^- /, '')).filter((d, i, l) => l.indexOf(d) === i);
   // x.vd: the popular dishes that are vegetarian by name (set in the database by tools/veg-dishes.sql).
   const vd = !x.v && Array.isArray(x.vd) ? uniq(x.vd) : null, dishes = uniq(dishesFor(x)).filter(d => !vd || !vd.includes(d)), hidden = dishesFor(x).length < (x.d || []).length;
   const rows = [['Rating', `★ ${x.r.toFixed(1)} from ${Number(x.c).toLocaleString('en')} Google reviews`], ['Type', kindText(x)], ['Vegetarian', x.v ? '' : vegText(x) || (x.vo === 0 ? 'None listed on Google' : '')], ['Price', x.p ? `${x.p} per person` : ''], ['In rupees', x.p && rupees(x.p) ? `about ${rupees(x.p)} per person` : ''], ['Distance', km != null ? `${fKm(km)} ${base.label}` : ''], ['Address', x.a]];
@@ -461,8 +465,7 @@ ${dishes.length ? `<div class="lab">${vd ? 'Other popular dishes' : 'Popular dis
 ${vd || hidden ? `<p class="note">${vd && vd.length ? 'Vegetarian dishes are picked by name from what people order most here, and can include egg. Confirm when you order. ' : ''}${hidden ? 'Dishes that are clearly beef, pork, lamb or shellfish are left out.' : ''}</p>` : ''}
 ${x.m || x.w ? `<a class="btn" href="${esc(x.m || x.w)}" target="_blank" rel="noopener">${ic('food', 18)}${x.m ? 'See the full menu' : 'Restaurant website'}</a>` : ''}
 ${hours ? `<div class="lab">Opening hours</div><section class="list" style="padding:4px 16px">${hours}</section><p class="note">Hours are for the week they were checked${food.checked ? ` (${fShort(dt(food.checked))})` : ''}. * marks a public holiday, when hours differ.</p>` : ''}
-<div class="row" style="margin-top:6px"><a class="btn grow" href="${gmaps(q)}" target="_blank" rel="noopener">${ic('nav', 18)}Directions</a><a class="btn orange grow" href="${uber(q, x.la, x.lo)}" target="_blank" rel="noopener">${ic('car', 18)}Uber</a></div>
-<a class="note" style="text-align:center;padding:10px 0;text-decoration:underline" href="${gsearch(q)}" target="_blank" rel="noopener">Photos and reviews in Google Maps</a></main>`;
+<div class="row" style="margin-top:6px"><a class="btn grow" href="${gmaps(q)}" target="_blank" rel="noopener">${ic('nav', 18)}Directions</a><a class="btn orange grow" href="${uber(q, x.la, x.lo)}" target="_blank" rel="noopener">${ic('car', 18)}Uber</a></div></main>`;
 }
 
 // ---------- help: emergency numbers and chemists ----------
@@ -483,23 +486,27 @@ function helpBlock(c, g, t) {
   return `<div class="lab">Police and ambulance${g.country ? ' in ' + esc(g.country) : ''}</div><section class="list">${nums.map(call).join('')}</section>
 ${known ? '' : `<p class="note">This app has no checked local numbers for ${esc(g.country || c)}. 112 connects to the emergency services from most mobile phones.</p>`}
 <div class="lab">Chemists ${esc(near)}</div><section class="list" id="help-list"><div class="li"><span class="tx"><span>Finding chemists…</span></span></div></section>
-<section class="list">${guideRow('Chemists open now', 'Open the list in Google Maps', ic('cross', 15), gsearch('pharmacy open now near ' + `${base.p.lat},${base.p.lon}`))}${guideRow('Nearest hospital', 'Emergency department in Google Maps', ic('cross', 15), gsearch('hospital emergency near ' + `${base.p.lat},${base.p.lon}`))}</section>`;
+<div class="lab">Hospitals ${esc(near)}</div><section class="list" id="hosp-list">${infoRow('Finding hospitals…')}</section>`;
 }
 async function paintHelp(c) {
   const g = cityInfo(c), base = eatBase(c, g, trip()), key = `chem|${c}|${base.p.lat.toFixed(2)},${base.p.lon.toFixed(2)}`; let places = state.wx[key];
   if (!places) {
     try {
-      const q = `[out:json][timeout:20];nwr(around:2500,${base.p.lat},${base.p.lon})[amenity=pharmacy];out center 60;`;
+      const at = `${base.p.lat},${base.p.lon}`, q = `[out:json][timeout:25];nwr(around:2500,${at})[amenity=pharmacy];out center 60;nwr(around:12000,${at})[amenity=hospital][name];out center 60;`;
       const r = await fetch('https://overpass-api.de/api/interpreter?data=' + enc(q)); const j = await r.json();
-      places = (j.elements || []).map(e => ({ name: e.tags.name || 'Chemist', lat: e.lat ?? (e.center || {}).lat, lon: e.lon ?? (e.center || {}).lon, hours: e.tags.opening_hours || '', phone: e.tags.phone || e.tags['contact:phone'] || '' })).filter(p => p.lat != null);
+      places = (j.elements || []).map(e => ({ kind: e.tags.amenity, er: e.tags.emergency === 'yes', name: e.tags['name:en'] || e.tags.name || 'Chemist', lat: e.lat ?? (e.center || {}).lat, lon: e.lon ?? (e.center || {}).lon, hours: e.tags.opening_hours || '', phone: e.tags.phone || e.tags['contact:phone'] || '' })).filter(p => p.lat != null);
       state.wx[key] = places;
     } catch (e) { places = null; }
   }
   const el = $('#help-list');
   if (!el || state.tab !== 'guide' || state.city !== c || state.guideTab !== 'help') return;
-  if (!places || !places.length) { el.innerHTML = guideRow('Chemists nearby', 'Open the list in Google Maps', ic('cross', 15), gsearch(`pharmacy near ${base.p.lat},${base.p.lon}`)); return; }
-  const rows = places.map(p => ({ ...p, km: hav(base.p, p) })).sort((a, b) => (/24\/7/.test(b.hours) ? 1 : 0) - (/24\/7/.test(a.hours) ? 1 : 0) || a.km - b.km).slice(0, 8);
-  el.innerHTML = rows.map(p => `<div class="li"><span class="num">${ic('cross', 15)}</span><span class="tx"><b>${esc(/farm|pharm|chem|apot|botica/i.test(p.name) ? p.name : 'Chemist, ' + p.name)}</b><span>${esc([`${fKm(p.km)} ${base.label}`, /24\/7/.test(p.hours) ? 'Open 24 hours' : p.hours.length <= 34 ? p.hours : ''].filter(Boolean).join(' · '))}</span>${p.phone ? `<a href="tel:${esc(p.phone.replace(/[^+\d]/g, ''))}" style="font-size:13px;text-decoration:underline">${esc(p.phone)}</a>` : ''}</span><a class="go" href="${gmaps(`${p.lat},${p.lon}`)}" target="_blank" rel="noopener" aria-label="Directions to ${esc(p.name)}">${ic('nav', 16)}</a></div>`).join('');
+  const failed = 'This list could not be loaded. Check your connection, then open this page again.';
+  const draw = (box, kind, max, first, icon, label, none) => {
+    const rows = (places || []).filter(p => p.kind === kind).map(p => ({ ...p, km: hav(base.p, p) })).sort((a, b) => first(b) - first(a) || a.km - b.km).slice(0, max);
+    if (box) box.innerHTML = rows.length ? rows.map(p => `<div class="li"><span class="num">${ic(icon, 15)}</span><span class="tx"><b>${esc(label(p))}</b><span>${esc([`${fKm(p.km)} ${base.label}`, p.er ? 'Emergency department' : '', /24\/7/.test(p.hours) ? 'Open 24 hours' : p.hours.length <= 34 ? p.hours : ''].filter(Boolean).join(' · '))}</span>${p.phone ? `<a href="tel:${esc(p.phone.split(';')[0].replace(/[^+\d]/g, ''))}" style="font-size:13px;text-decoration:underline">${esc(p.phone.split(';')[0])}</a>` : ''}</span><a class="go" href="${gmaps(`${p.lat},${p.lon}`)}" target="_blank" rel="noopener" aria-label="Directions to ${esc(p.name)}">${ic('nav', 16)}</a></div>`).join('') : infoRow(places ? none : failed);
+  };
+  draw(el, 'pharmacy', 8, p => /24\/7/.test(p.hours) ? 1 : 0, 'cross', p => /farm|pharm|chem|apot|botica/i.test(p.name) ? p.name : 'Chemist, ' + p.name, 'No chemists were found within 2.5 km.');
+  draw($('#hosp-list'), 'hospital', 6, p => p.er ? 1 : 0, 'cross', p => p.name, 'No hospitals were found within 12 km. Call the emergency number above.');
 }
 
 function guide() {
@@ -508,8 +515,10 @@ function guide() {
   const searchBox = state.search ? `<section class="card"><div class="in"><form id="cityform" class="searchrow"><label class="sr" for="cityq">City name</label><input id="cityq" type="search" placeholder="Type a city, e.g. Florence" autocomplete="off" required><button class="btn" type="submit">${ic('search', 18, 2.2)}Search</button></form><div id="cityres" class="small" style="margin-top:8px">Search for any city to add it to your guide.</div></div></section>` : '';
   if (!cs.length) return header({ meta: 'City guide', h1: 'Add a city<br>to start.', extra: `<div class="chips">${addChip}</div>` }) + `<main>${searchBox}</main>`;
   if (!cs.includes(state.city)) { const n = iso(now()); state.city = ((t.stops || []).find(s => s.to >= n && cs.includes(s.city)) || {}).city || cs[0]; }
-  const c = state.city, g = cityInfo(c), stop = stopFor(t, c), curated = !!(window.GUIDE || {})[c], mine = customCities().some(x => x.name === c);
-  const tabs = [['top', curated ? `Top ${g.top.length}` : 'Popular places'], ['eat', 'Where to eat'], ['must', 'Must do'], ['help', 'Help']];
+  const c = state.city, g = cityInfo(c), stop = stopFor(t, c), curated = !!(window.GUIDE || {})[c];
+  if (!curated && state.guideTab === 'must') state.guideTab = 'top';   // only the written guides have a must-do list
+  const mine = customCities().some(x => x.name === c);
+  const tabs = [['top', curated ? `Top ${g.top.length}` : 'Popular places'], ['eat', 'Where to eat'], ...(curated ? [['must', 'Must do']] : []), ['help', 'Help']];
   const dest = `${c}, ${g.country}`;
   const head = header({
     meta: stop.added ? 'City guide · added by you' : `City guide · ${esc(fShort(dt(stop.from)))}${stop.to !== stop.from ? ' – ' + esc(fShort(dt(stop.to))) : ''}`,
@@ -519,15 +528,13 @@ function guide() {
   const foodAll = (state.food || {})[c], food = foodAll && (foodAll.best || []).length ? foodAll : null, help = state.guideTab === 'help';
   let list; const restAll = (window.GUIDE_RESTAURANTS || {})[c], rest = state.veg ? (window.GUIDE_VEG || {})[c] : restAll, eat = state.guideTab === 'eat';
   if (eat && rest) list = eatRows(rest, eatBase(c, g, t), dest);
-  else if (eat && state.veg && restAll) list = guideRow('Vegetarian restaurants', 'Open the list in Google Maps', ic('food', 16), gsearch('vegetarian restaurants in ' + dest));
-  else if (eat) list = `<div class="li"><span class="tx"><span>Finding restaurants…</span></span></div>`;
-  else if (curated) list = (g[state.guideTab] || []).map(([name, note], i) => guideRow(name, note, state.guideTab === 'eat' ? ic('food', 16) : i + 1, gsearch(name + ', ' + dest))).join('');
-  else if (state.guideTab === 'top') list = `<div class="li"><span class="tx"><span>Finding popular places…</span></span></div>`;
-  else list = guideRow('Things to do', 'Rankings on Tripadvisor', 1, 'https://www.tripadvisor.com/Search?q=' + enc('things to do ' + c)) + guideRow('Top sights', 'Open the list in Google Maps', 2, gsearch('top sights in ' + dest));
+  else if (eat) list = infoRow('Finding restaurants…');
+  else if (curated) list = (g[state.guideTab] || []).map(([name, note, at], i) => guideRow(name, note, i + 1, at ? gmaps(at) : state.guideTab === 'top' ? gmaps(name + ', ' + dest) : '')).join('');
+  else list = infoRow('Finding popular places…');
   return head + `<main>${searchBox}<div class="chips">${tabs.map(([k, l]) => `<button class="chip" data-gt="${k}" aria-pressed="${k === state.guideTab}">${esc(l)}</button>`).join('')}</div>
 ${eat ? eatBar() + (food ? cuisineBar(food, c) : '') : ''}${help ? helpBlock(c, g, t) : eat && food ? foodSections(c, food, eatBase(c, g, t)) : `<section class="list" id="guide-list">${list}</section>`}
 <div class="row" style="margin-top:4px"><a class="btn grow" href="${uber(dest)}" target="_blank" rel="noopener">${ic('car', 18)}Book an Uber</a><a class="btn light grow" style="background:#fff" href="https://www.tripadvisor.com/Search?q=${enc(c)}" target="_blank" rel="noopener">Tripadvisor${ic('ext', 16)}</a></div>
-<p class="note">${HOSTED && help ? 'Emergency calls are free. The links open Google Maps.' : HOSTED && !curated ? 'Lists for this city open in Google Maps.' : help ? 'Emergency calls are free. Chemists come from OpenStreetMap, which does not always know opening hours, so use “Chemists open now” late at night. Distances are straight-line.' : eat && food ? `Ratings, prices and hours are from Google Maps${food.checked ? `, checked on ${fShort(dt(food.checked))} ${dt(food.checked).getFullYear()}` : ''}. Prices are Google’s estimate per person. Distances are straight-line.${RULES ? ' Steak, grill, burger and seafood places are left out.' : ''}${state.veg ? ' “Vegetarian dishes” is what Google lists for the place; menus change, so check before you go.' : ''}` : eat && rest && state.veg ? `“All vegetarian” and “All vegan” are how Google lists the place. “Veg options” means it came up in Google’s results for vegetarian restaurants, so check the menu. Ratings checked on ${fShort(dt(window.GUIDE_RESTAURANTS_CHECKED))} ${dt(window.GUIDE_RESTAURANTS_CHECKED).getFullYear()}.` : eat && rest ? `Ratings are Google ratings as checked on ${fShort(dt(window.GUIDE_RESTAURANTS_CHECKED))} ${dt(window.GUIDE_RESTAURANTS_CHECKED).getFullYear()}; they change over time. Distances are straight-line.` : eat ? (state.veg ? 'Places that OpenStreetMap marks as serving vegetarian food. It has no ratings, so check the menu.' : 'Restaurants come from OpenStreetMap, which has no ratings. Distances are straight-line.') : curated ? 'These are suggestions written for this app, not live Tripadvisor rankings.' : 'Popular places come from Wikidata, ranked by how widely they are written about. They are a starting point, not a ranking of quality.'}</p>
+<p class="note">${HOSTED && help ? 'Emergency calls are free. The links open Google Maps.' : HOSTED && !curated ? 'Lists for this city open in Google Maps.' : help ? 'Emergency calls are free. Chemists and hospitals come from OpenStreetMap, which does not always know opening hours, so call before you go late at night. In an emergency, call the number above first. Distances are straight-line.' : eat && food ? `Ratings, prices and hours are from Google Maps${food.checked ? `, checked on ${fShort(dt(food.checked))} ${dt(food.checked).getFullYear()}` : ''}. Prices are Google’s estimate per person. Distances are straight-line.${RULES ? ' Steak, grill, burger and seafood places are left out.' : ''}${state.veg ? ' “Vegetarian dishes” is what Google lists for the place; menus change, so check before you go.' : ''}` : eat && rest && state.veg ? `“All vegetarian” and “All vegan” are how Google lists the place. “Veg options” means it came up in Google’s results for vegetarian restaurants, so check the menu. Ratings checked on ${fShort(dt(window.GUIDE_RESTAURANTS_CHECKED))} ${dt(window.GUIDE_RESTAURANTS_CHECKED).getFullYear()}.` : eat && rest ? `Ratings are Google ratings as checked on ${fShort(dt(window.GUIDE_RESTAURANTS_CHECKED))} ${dt(window.GUIDE_RESTAURANTS_CHECKED).getFullYear()}; they change over time. Distances are straight-line.` : eat ? (state.veg ? 'Places that OpenStreetMap marks as serving vegetarian food. It has no ratings, so check the menu.' : 'Restaurants come from OpenStreetMap, which has no ratings. Distances are straight-line.') : curated ? 'These are suggestions written for this app, not live Tripadvisor rankings.' : 'Popular places come from Wikidata, ranked by how widely they are written about. They are a starting point, not a ranking of quality.'}</p>
 ${mine ? `<button class="btn light" data-remove="${esc(c)}" style="background:#fff;align-self:flex-start">Remove ${esc(c)} from my guide</button>` : ''}</main>`;
 }
 async function paintGuideWeather() {
@@ -535,7 +542,7 @@ async function paintGuideWeather() {
   const t = trip(), c = state.city; if (!c || !cityInfo(c)) return;
   const stop = stopFor(t, c);
   if (!(window.GUIDE || {})[c] && state.guideTab === 'top') paintWiki(c);
-  if (!(window.GUIDE_RESTAURANTS || {})[c] && !(state.food || {})[c] && state.guideTab === 'eat') paintEat(c);
+  if (!((state.veg ? window.GUIDE_VEG : window.GUIDE_RESTAURANTS) || {})[c] && !(((state.food || {})[c] || {}).best || []).length && state.guideTab === 'eat') paintEat(c);
   if (state.guideTab === 'help') paintHelp(c);
   const w = await weather(c, stop.from, stop.to);
   if (state.tab !== 'guide' || state.city !== c) return;
@@ -574,7 +581,7 @@ async function paintWiki(c) {
   }
   const el = $('#guide-list');
   if (!el || state.tab !== 'guide' || state.city !== c || state.guideTab !== 'top') return;
-  el.innerHTML = places && places.length ? places.map((p, i) => guideRow(p.name, p.note.charAt(0).toUpperCase() + p.note.slice(1), i + 1, gsearch(p.name + ', ' + c + ', ' + g.country))).join('') : '<div class="li"><span class="tx"><span>Could not load places right now. Try the Tripadvisor button below.</span></span></div>';
+  el.innerHTML = places && places.length ? places.map((p, i) => guideRow(p.name, p.note.charAt(0).toUpperCase() + p.note.slice(1), i + 1, gmaps(p.name + ', ' + c + ', ' + g.country))).join('') : '<div class="li"><span class="tx"><span>The list could not be loaded. Check your connection, then open this page again.</span></span></div>';
 }
 // The cities of the trip that are still ahead, with the dates you are there.
 const homeStops = t => { const today = iso(dayStart(now())); return ((t || {}).stops || []).filter(s => s.to >= today && cityInfo(s.city)); };
@@ -621,7 +628,7 @@ function mapScreen() {
   const target = e && e.trip === t ? e : null;
   const q = target ? (target.port ? target.port.name : placeQuery(target.it)) : (pts[0] || {}).q;
   const lat = target ? (target.port || target.it).lat : (pts[0] || {}).lat, lon = target ? (target.port || target.it).lon : (pts[0] || {}).lon;
-  const card = q ? `<article class="card"><div class="in"><span class="tagy">${target ? esc(rel(target.t, now())) + ' · ' + esc(target.verb.replace(/^you(’re)? /, '').replace(/\.$/, '')) : 'On this trip'}</span><h3 style="font-size:24px;font-weight:800;letter-spacing:-.02em">${esc(target ? (target.port ? target.port.name : target.it.title) : pts[0].name)}</h3><div class="small">${esc(target ? target.sub : pts[0].sub)}</div></div>${PERF}<div class="ft"><a class="btn" style="flex:1.7" href="${gmaps(q)}" target="_blank" rel="noopener">${ic('ext', 18)}Google Maps</a><a class="btn orange grow" href="${uber(q, lat, lon)}" target="_blank" rel="noopener">${ic('car', 18)}Uber</a></div></article>` : '';
+  const card = q ? `<article class="card"><div class="in"><span class="tagy">${target ? esc(rel(target.t, now())) + ' · ' + esc(target.verb.replace(/^you(’re)? /, '').replace(/\.$/, '')) : 'On this trip'}</span><h3 style="font-size:24px;font-weight:800;letter-spacing:-.02em">${esc(target ? (target.port ? target.port.name : target.it.title) : pts[0].name)}</h3><div class="small">${esc(target ? target.sub : pts[0].sub)}</div></div>${PERF}<div class="ft"><a class="btn" style="flex:1.7" href="${gmaps(q)}" target="_blank" rel="noopener">${ic('nav', 18)}Directions</a><a class="btn orange grow" href="${uber(q, lat, lon)}" target="_blank" rel="noopener">${ic('car', 18)}Uber</a></div></article>` : '';
   const chips = (state.data.trips || []).length > 1 ? `<div class="chips">${state.data.trips.map(x => `<button class="chip" data-trip="${esc(x.id)}" aria-pressed="${x.id === t.id}">${esc(x.name)}</button>`).join('')}</div>` : '';
   return `<div id="map" role="img" aria-label="Map of the places on this trip"></div><main>${chips}${card}<div class="chips">${pts.map((p, i) => `<button class="chip" data-pt="${i}">${ic(p.icon, 18)}${esc(p.name.replace(/\s*\(.*\)/, ''))}</button>`).join('')}</div>${pts.length ? '' : '<p class="note">No places with a location on this trip yet.</p>'}</main>`;
 }
@@ -912,7 +919,7 @@ function parseBooking(raw, stops) {
 }
 
 function accounts() {
-  const acc = state.data.accounts || [];
+  const acc = (state.data.accounts || []).filter(a => !/google maps/i.test(a.name || ''));   // Maps is only used for directions, it is not a source of bookings
   const cols = ['#D3E8FB', '#E6DFFB', '#CFF0E3', '#FFEFBD', '#FFDFCB', '#fff'].map(c => [c, '#26344D', '#4C5870']);
   const words = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight'];
   const head = header({
@@ -976,7 +983,7 @@ app.addEventListener('click', async ev => {
   if ((b.dataset.pick || b.dataset.share) && state.place) {
     const { city, kind, i } = state.place, x = (((state.food || {})[city] || {})[kind] || [])[i]; if (!x) return;
     if (b.dataset.pick) { const k = pickKey(city, x), l = picks(); localStorage.setItem('tw_picks', JSON.stringify(l.includes(k) ? l.filter(y => y !== k) : [...l, k])); const y = window.scrollY; render(); return window.scrollTo(0, y); }
-    const text = `${shortName(x.n)} (${kindText(x)}, ★ ${x.r.toFixed(1)}${x.p ? ', ' + x.p + ' per person' : ''})\n${x.a || city}`, url = gsearch(`${x.n}, ${city}`);
+    const text = `${shortName(x.n)} (${kindText(x)}, ★ ${x.r.toFixed(1)}${x.p ? ', ' + x.p + ' per person' : ''})\n${x.a || city}`, url = gmaps(placeQ(x, city));
     try { if (navigator.share && !HOSTED) await navigator.share({ title: shortName(x.n), text, url }); else { await navigator.clipboard.writeText(`${text}\n${url}`); b.innerHTML = ic('check', 18, 2.4); } } catch (e) {}
     return;
   }

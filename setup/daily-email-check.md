@@ -61,7 +61,8 @@ DATA FORMAT (keep it exactly; the app reads these field names)
   Put a new booking into an existing trip when its dates fall inside or next to that trip; otherwise add a new
   trip. Widen a trip's start and end if a new item falls outside them. Keep items in date order.
 - Stops: the app has a written guide for these city names, so use exactly these spellings and leave out lat, lon
-  and country for them: Phuket, Barcelona, Palma de Mallorca, Marseille, La Spezia, Rome, Naples, Milan. For any
+  and country for them: Phuket, Barcelona, Palma de Mallorca, Marseille, La Spezia, Rome, Naples, Milan, Dubai,
+  Vancouver. For any
   other city, include the city centre's "lat" and "lon" and the "country" name in English, or the city gets no
   guide or weather.
 - Flight item: {"type": "flight", "provider": "Air India", "title": "Delhi → Phuket", "start": "YYYY-MM-DDTHH:MM"
