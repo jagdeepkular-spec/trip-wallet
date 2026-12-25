@@ -1,8 +1,8 @@
 // Keeps a copy of the app shell so it opens without a connection. Network first, cache as fallback.
-const CACHE = 'trip-wallet-v2';
+const CACHE = 'trip-wallet-v3';
 // Fonts and the map library come from other sites; keep a copy so the app still looks right offline.
 const KEEP = ['fonts.googleapis.com', 'fonts.gstatic.com', 'unpkg.com'];
-const SHELL = ['./', 'index.html', 'app.css', 'app.js', 'guide.js', 'config.js', 'icon.svg', 'manifest.webmanifest'];
+const SHELL = ['./', 'index.html', 'app.css', 'app.js', 'guide.js', 'food.js', 'config.js', 'icon.svg', 'manifest.webmanifest'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {

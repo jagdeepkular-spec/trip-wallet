@@ -84,6 +84,7 @@ Then open http://localhost:8000.
 |---|---|
 | `index.html`, `app.css`, `app.js` | The app: flights, hotels, cruises and events |
 | `config.js` | Your store's address and publishable key, or the placeholder for the simple mode |
+| `food.js` | Restaurant lists for three cities, used until `travel_guide` has rows |
 | `guide.js` | Written city guides and city coordinates |
 | `sw.js`, `manifest.webmanifest`, `icon*` | Install and offline support |
 | `netlify.toml` | Netlify settings: published folder and response headers |

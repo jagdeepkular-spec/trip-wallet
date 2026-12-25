@@ -374,10 +374,11 @@ async function paintEat(c) {
 // Places to eat collected from Google Maps and stored in the database: state.food[city] = { best, indian, veg, cafe, sweet, checked }.
 async function loadFood() {
   if (LOCAL) { state.food = window.GUIDE_FOOD || null; return; }   // the friends' copy carries the lists inside config.js
+  state.food = window.GUIDE_FOOD || null;   // lists shipped with the app (food.js); rows in travel_guide replace them city by city
   try { const c = localStorage.getItem('tw_food'); if (c) state.food = JSON.parse(c); } catch (e) {}
   try {
     const f = await rpc('travel_guide_get');
-    if (f && typeof f === 'object') { state.food = f; localStorage.setItem('tw_food', JSON.stringify(f)); if (state.data && state.tab === 'guide' && !state.detail && !state.place) render(); }
+    if (f && typeof f === 'object') { state.food = { ...(window.GUIDE_FOOD || {}), ...f }; localStorage.setItem('tw_food', JSON.stringify(state.food)); if (state.data && state.tab === 'guide' && !state.detail && !state.place) render(); }
   } catch (e) {}
 }
 const shortName = n => (n || '').split(/ \| | - | – /)[0].trim();
