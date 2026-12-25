@@ -125,13 +125,13 @@ const PARTS = {
     near.sort((a, b) => (b.k !== 'Restaurant') - (a.k !== 'Restaurant'));
     const all = uniq([...picked.filter(x => x.t), ...near]), out = {};
     // A tag decides when there is one: "Pizzeria Bangkok" tagged thai is Thai.
-    const isKind = ([, , tag, name]) => x => !isInd(x) && (x.cu ? tag.test(x.cu) : name.test(x.n)), show = label => x => ({ ...x, k: /^Restaurant$|^Regional$/.test(x.k) ? label : x.k });
+    const isKind = ([, , tag, name]) => x => !isInd(x) && (x.cu ? tag.test(x.cu) : name.test(x.n)), show = (label, tag) => x => ({ ...x, k: x.cu && !tag.test(x.cu.split(';')[0]) || /^Restaurant$|^Regional$/.test(x.k) ? label : x.k });
     for (const kit of KITCHENS) {
       const mine = l => uniq([...picked, ...byKm(l)].filter(isKind(kit))); let l = mine([...wide]);
       for (const word of kit[4]) if (map && l.length < 3) { const more = rows(await osm(word + ' restaurant', g, .06).catch(() => { missed = true; return []; })); wide.push(...more.map(x => x.cu ? x : { ...x, cu: isInd(x) ? '' : word === 'pizzeria' ? 'pizza' : word })); l = mine([...wide]); }
-      out[kit[0]] = l.slice(0, 8).map(show(kit[1]));
+      out[kit[0]] = l.slice(0, 8).map(show(kit[1], kit[2]));
     }
-    const home = HOME[g.country]; out.local = home ? uniq(byKm(wide.filter(x => home.test(x.cu)))).slice(0, 8).map(show('Local')) : [];
+    const home = HOME[g.country]; out.local = home ? uniq(byKm(wide.filter(x => home.test(x.cu)))).slice(0, 8).map(show('Local', home)) : [];
     return { partial: partial || !map || missed, best: all.filter(x => !isInd(x)).slice(0, 15), ...out, indian: uniq([...picked.filter(isInd), ...byKm([...wide, ...rows(ind)].filter(isInd))]).slice(0, 5).map(x => ({ ...x, k: 'Indian' })), veg: uniq([...picked.filter(x => x.vo), ...byKm(wide.filter(x => x.v))]).filter(x => x.v).slice(0, 5), cafe: uniq(byKm(caf.filter(x => x.type === 'cafe').map(osmRow))).slice(0, 5) };
   },
   async help(city, g) {

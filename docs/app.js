@@ -225,6 +225,22 @@ const refText = it => (it.bookings || []).length ? it.bookings.map(b => `${b.who
 // Each airline's own check-in page, by the code in the flight number. Only pages that were opened and checked are here:
 // an airline without one shows no link. Add an airline by adding its line.
 const CHECKIN = {
+  WY: 'https://www.omanair.com/en/before-you-fly',
+  GF: 'https://www.gulfair.com/flying-with-us/before-you-travel/check-in',
+  SV: 'https://www.saudia.com/travel-with-saudia/manage/web-check-in',
+  TK: 'https://www.turkishairlines.com/en-int/flights/manage-booking/',
+  TG: 'https://www.thaiairways.com/en-th/content/check-in/',
+  VJ: 'https://www.vietjetair.com/en/checkin',
+  VZ: 'https://www.vietjetair.com/en/checkin',
+  AF: 'https://wwws.airfrance.us/check-in',
+  KL: 'https://www.klm.com/check-in',
+  LO: 'https://www.lot.com/us/en/check-in',
+  FR: 'https://www.ryanair.com/gb/en/lp/check-in',
+  W6: 'https://www.wizzair.com/en-gb/help-centre/check-in-and-boarding/check-in/check-in-process',
+  UA: 'https://www.united.com/en/us/checkin',
+  AC: 'https://www.aircanada.com/home/us/en/aco/checkin',
+  TP: 'https://www.flytap.com/en-us/check-in-information',
+  VY: 'https://help.vueling.com/hc/en-gb/articles/19798828851473-Online-Check-in',
   AI: 'https://www.airindia.com/in/en/manage/web-checkin.html',
   IX: 'https://www.airindiaexpress.com/checkin-home',
   "6E": 'https://www.goindigo.in/web-check-in.html',

@@ -1,6 +1,6 @@
 // Other apps can share this web address (GitHub Pages), so only Trip Wallet's own old copies are cleared.
 // Keeps a copy of the app shell so it opens without a connection. Network first, cache as fallback.
-const CACHE = 'trip-wallet-v12';
+const CACHE = 'trip-wallet-v13';
 // Fonts and the map library come from other sites; keep a copy so the app still looks right offline.
 const KEEP = ['fonts.googleapis.com', 'fonts.gstatic.com', 'unpkg.com'];
 const SHELL = ['./', 'index.html', 'app.css', 'app.js', 'guide.js', 'food.js', 'help.js', 'auto.js', 'config.js', 'icon.svg', 'manifest.webmanifest'];
