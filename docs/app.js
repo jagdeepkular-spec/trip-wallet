@@ -222,11 +222,67 @@ function facts(it) {
   return [['Sails', fTime(itemStart(it))], ['Nights', nightsOf(it)], ['Back', fShort(itemEnd(it))]];
 }
 const refText = it => (it.bookings || []).length ? it.bookings.map(b => `${b.who} ${b.ref}`).join(' · ') : it.ref ? `Booking ${it.ref}` : (it.refs || []).length ? `Booking ${it.refs.join(' · ')}` : '';
+// Each airline's own check-in page, by the code in the flight number. Only pages that were opened and checked are here:
+// an airline without one shows no link. Add an airline by adding its line.
+const CHECKIN = {
+  AI: 'https://www.airindia.com/in/en/manage/web-checkin.html',
+  IX: 'https://www.airindiaexpress.com/checkin-home',
+  "6E": 'https://www.goindigo.in/web-check-in.html',
+  SG: 'https://sod.spicejet.com/WebCheckIn/CheckIn',
+  QP: 'https://www.akasaair.com/check-in/web-check-in',
+  QR: 'https://www.qatarairways.com/en-us/services-checking-in.html',
+  EK: 'https://www.emirates.com/ae/english/manage-booking/online-check-in/',
+  EY: 'https://www.etihad.com/en-us/manage/check-in',
+  FZ: 'https://www.flydubai.com/en/flying-with-us/check-in/online-check-in/',
+  G9: 'https://www.airarabia.com/en/check-in/online-check-in',
+  KU: 'https://kuwaitairways.com/en/online-check-in',
+  SQ: 'https://www.singaporeair.com/en_UK/ch/travel-info/check-in/online-mobile-checkin/',
+  TR: 'https://checkin.flyscoot.com/',
+  FD: 'https://www.airasia.com/check-in/',
+  AK: 'https://www.airasia.com/check-in/',
+  D7: 'https://www.airasia.com/check-in/',
+  VN: 'https://www.vietnamairlines.com/us/en/travel-information/check-in/online-check-in',
+  MH: 'https://www.malaysiaairlines.com/my/en/travel-info/check-in.html',
+  UL: 'https://www.srilankan.com/online-checkin',
+  NH: 'https://www.ana.co.jp/en/us/guide/boarding-procedures/checkin/online-checkin/',
+  JL: 'https://www.jal.co.jp/jp/en/inter/boarding/online-checkin/',
+  KE: 'https://www.koreanair.com/contents/plan-your-travel/check-in/self-check-in/online-check-in?hl=en',
+  CA: 'https://www.airchina.com.cn/en-US/flight/booking/service-handle?type=checkin',
+  QF: 'https://www.qantas.com/en-us/manage-booking/check-in',
+  NZ: 'https://www.airnewzealand.com/online-check-in',
+  BA: 'https://www.britishairways.com/travel/olcilandingpageauthreq/public/en_in',
+  VS: 'https://www.virginatlantic.com/PCCOciWeb/findBy',
+  LH: 'https://www.lufthansa.com/ge/en/online-check-in',
+  LX: 'https://www.swiss.com/xx/en/fly/check-in/online-check-in',
+  OS: 'https://www.austrian.com/us/en/online-check-in',
+  IB: 'https://www.iberia.com/us/checkin-information/',
+  AZ: 'https://www.ita-airways.com/us/en/manage-my-bookings/manage/check-in',
+  AY: 'https://www.finnair.com/en/check-in',
+  SK: 'https://www.flysas.com/us-en/checkin',
+  U2: 'https://www.easyjet.com/en/help/booking-and-check-in/check-in',
+  AA: 'https://www.aa.com/reservation/view/find-your-reservation',
+  ET: 'https://www.ethiopianairlines.com/ae/book/check-in/web-check-in',
+  KQ: 'https://www.kenya-airways.com/en/book-manage/post-booking/check-in/',
+  MS: 'https://www.egyptair.com/en/fly/check-in/pages/web-check-in.aspx',
+  RJ: 'https://www.rj.com/en/info-and-tips/check-in-options/online-check-in',
+};
+// The airline is known by the flight number (AI 185); without one, by the airline's name in the booking.
+function airlineOf(it) {
+  const m = /^\s*([A-Z][A-Z0-9]|[0-9][A-Z])\s?-?\d{1,4}\b/i.exec(it.flight || ''), code = m && m[1].toUpperCase(); if (code && AIRLINES[code]) return code;
+  const low = t => (t || '').toLowerCase().replace(/\b(airlines?|airways)\b/g, '').replace(/[^a-z]/g, ''), p = low(it.provider);
+  return p && !code ? Object.keys(AIRLINES).find(k => low(AIRLINES[k]) === p) || '' : '';
+}
+// Shown until the flight has left.
+function checkinLink(it, cls = 'btn grow') {
+  if (it.type !== 'flight' || itemStart(it) < now()) return '';
+  const code = airlineOf(it), url = CHECKIN[code]; if (!url) return '';
+  return `<a class="${cls} ckin" href="${esc(url)}" target="_blank" rel="noopener" aria-label="${esc(AIRLINES[code])} web check-in">${ic('ticket', 18)}${cls === 'btn grow' ? `${esc(AIRLINES[code])} web check-in` : 'Web check-in'}</a>`;
+}
 function bigCard(it, tag, opts = {}) {
   const f = facts(it).map(([a, b]) => `<div><div>${esc(a)}</div><div>${esc(b)}</div></div>`).join('');
   const q = placeQuery(it);
   const ports = it.type === 'cruise' && (it.ports || []).length && opts.ports ? `<details class="ports"><summary>${ic('chev', 16, 2.2)}${it.ports.filter(p => p.lat != null).length - 2 > 0 ? `${new Set(it.ports.filter(p => p.lat != null).map(p => p.name)).size - 1} ports of call` : 'Itinerary'}</summary><ol>${it.ports.map(p => `<li><b>${esc(fDay(dt(p.date)).slice(0, -4))}</b><span>${esc(p.name)}</span><em>${esc(p.note || '')}</em></li>`).join('')}</ol></details>` : '';
-  return `<article class="card"><div class="in"><div class="hd"><span>${ic(TYPE_ICON[it.type], 20)}${esc(it.provider)}</span>${tag ? `<span class="tagy">${esc(tag)}</span>` : ''}</div><h3>${esc(it.title)}</h3>${it.sub || it.detail ? `<div class="small">${esc([it.sub, it.detail].filter(Boolean).join(' · '))}</div>` : ''}<div class="facts">${f}</div>${it.note ? `<div class="small" style="margin-top:8px">${esc(it.note)}</div>` : ''}${ports}</div>${PERF}<div class="ft">${opts.actions ? `<a class="btn grow" href="${gmaps(q)}" target="_blank" rel="noopener">${ic('nav', 18)}Directions</a><button class="btn light sq" data-item="${esc(itemId(it))}" aria-label="Booking details">${ic('chev', 18, 2.2)}</button>` : `<span>${esc(refText(it))}</span><button class="btn light" data-item="${esc(itemId(it))}" style="height:40px;padding:0 14px">Details${ic('chev', 16, 2.2)}</button>`}</div>${opts.actions && refText(it) ? `<div class="small" style="padding:0 18px 14px">${esc(refText(it))}</div>` : ''}</article>`;
+  return `<article class="card"><div class="in"><div class="hd"><span>${ic(TYPE_ICON[it.type], 20)}${esc(it.provider)}</span>${tag ? `<span class="tagy">${esc(tag)}</span>` : ''}</div><h3>${esc(it.title)}</h3>${it.sub || it.detail ? `<div class="small">${esc([it.sub, it.detail].filter(Boolean).join(' · '))}</div>` : ''}<div class="facts">${f}</div>${it.note ? `<div class="small" style="margin-top:8px">${esc(it.note)}</div>` : ''}${ports}${checkinLink(it) ? `<div class="row" style="margin-top:12px">${checkinLink(it, 'btn light grow')}</div>` : ''}</div>${PERF}<div class="ft">${opts.actions ? `<a class="btn grow" href="${gmaps(q)}" target="_blank" rel="noopener">${ic('nav', 18)}Directions</a><button class="btn light sq" data-item="${esc(itemId(it))}" aria-label="Booking details">${ic('chev', 18, 2.2)}</button>` : `<span>${esc(refText(it))}</span><button class="btn light" data-item="${esc(itemId(it))}" style="height:40px;padding:0 14px">Details${ic('chev', 16, 2.2)}</button>`}</div>${opts.actions && refText(it) ? `<div class="small" style="padding:0 18px 14px">${esc(refText(it))}</div>` : ''}</article>`;
 }
 
 // ---------- screens ----------
@@ -291,7 +347,8 @@ function itemCard(it, n) {
   const right = it.type === 'flight' || it.type === 'event' ? fTime(itemStart(it)) : `${nightsOf(it)} night${nightsOf(it) > 1 ? 's' : ''}`;
   const who = (it.bookings || []).map(b => `<span class="s" style="margin-top:3px"><b>${esc(b.who)}</b> · booking ${esc(b.ref)}${b.note ? ' · ' + esc(b.note) : ''}</span>`).join('');
   const sub = it.type === 'flight' ? [it.flight, it.via ? 'via ' + it.via : '', who ? '' : refText(it)].filter(Boolean).join(' · ') : it.type === 'event' ? [it.place, it.detail].filter(Boolean).join(' · ') : [`Check-out ${fDay(dt(it.end))}`, it.detail, refText(it)].filter(Boolean).join(' · ');
-  return `<button class="pass ${it.type}" data-item="${esc(itemId(it))}" style="border:0;width:100%;text-align:left">${ic(TYPE_ICON[it.type], 24)}<span style="flex:1;min-width:0"><span class="k">${esc(it.provider)}</span><span class="t">${esc(it.title)}</span><span class="s">${esc(sub)}</span>${who}</span><span class="r" style="font-size:18px;font-weight:800">${esc(right)}</span></button>`;
+  const ck = checkinLink(it, 'cktab');
+  return `${ck ? '<div class="withck">' : ''}<button class="pass ${it.type}" data-item="${esc(itemId(it))}" style="border:0;width:100%;text-align:left">${ic(TYPE_ICON[it.type], 24)}<span style="flex:1;min-width:0"><span class="k">${esc(it.provider)}</span><span class="t">${esc(it.title)}</span><span class="s">${esc(sub)}</span>${who}</span><span class="r" style="font-size:18px;font-weight:800">${esc(right)}</span></button>${ck ? ck + '</div>' : ''}`;
 }
 
 function detailScreen() {
@@ -310,6 +367,7 @@ function detailScreen() {
   const head = header({ meta: `<button class="back" data-back="1">${ic('chev', 16, 2.4)}Back</button>`, h1: esc(it.title), sub: `${esc(it.provider)} · ${esc(stay ? 'now' : rel(s, n).toLowerCase())}` });
   return head + `<main><div class="lab">${it.type === 'flight' ? 'Flight' : it.type === 'hotel' ? 'Stay' : it.type === 'event' ? 'Event' : 'Cruise'} details</div><section class="list" style="padding:4px 16px">${kv}</section>
 ${bk ? `<div class="lab">Bookings by traveller</div><section class="list" style="padding:4px 16px">${bk}</section>` : ''}${ports}
+${checkinLink(it) ? `<div class="row" style="margin-top:6px">${checkinLink(it)}</div><p class="note">Opens the airline’s own page. Have the booking reference above and the traveller’s surname ready.</p>` : ''}
 ${it.note ? `<p class="note">${esc(it.note)}</p>` : ''}
 ${it.addr ? `<div class="lab">Show this to the taxi driver</div><section class="list driver"><b>${esc(it.title)}</b><span>${esc(it.addr)}</span><div class="row"><button class="copy" data-copy="${esc(it.title + ', ' + it.addr)}">Copy address</button>${it.phone ? `<a class="copy" href="tel:${esc(it.phone.replace(/[^+\d]/g, ''))}">Call ${esc(it.phone)}</a>` : ''}</div></section>${it.addrAuto ? '<p class="note">This address was found automatically on OpenStreetMap. Check it against your booking, and correct it with Edit if it is wrong.</p>' : ''}` : ''}
 <div class="row" style="margin-top:6px"><a class="btn grow" href="${gmaps(q)}" target="_blank" rel="noopener">${ic('nav', 18)}Directions</a><a class="btn orange grow" href="${uber(q, it.lat, it.lon)}" target="_blank" rel="noopener">${ic('car', 18)}Uber</a></div>
@@ -411,9 +469,11 @@ function rupees(p) {
   const f = n => { const v = n / rate, step = v < 1000 ? 50 : 100; return '₹' + (Math.round(v / step) * step).toLocaleString('en-IN'); };
   return nums.length > 1 ? `${f(nums[0])}–${f(nums[1]).slice(1)}` : f(nums[0]) + (/\+/.test(p) ? '+' : '');
 }
-const CUISINES = [['med', 'Mediterranean'], ['italian', 'Italian'], ['mexican', 'Mexican'], ['indian', 'Indian'], ['thai', 'Thai'], ['chinese', 'Chinese'], ['multi', 'Multi-cuisine']];
+const CUISINES = [['local', 'Local'], ['indian', 'Indian'], ['italian', 'Italian'], ['chinese', 'Chinese'], ['japanese', 'Japanese'], ['thai', 'Thai'], ['mexican', 'Mexican'], ['mideast', 'Middle Eastern'], ['med', 'Mediterranean'], ['multi', 'Multi-cuisine']];
 const cuisinesFor = food => CUISINES.filter(([k]) => (food[k] || []).some(okPlace));
-const cuisineBar = (food, c) => { const cs = cuisinesFor(food), np = picksIn(c); return cs.length > 1 || np ? `<div class="chips" style="margin-top:2px"><button class="chip" data-cu="all" aria-pressed="${state.cuisine === 'all' || (state.cuisine === 'picks' && !np)}">All</button>${np ? `<button class="chip" data-cu="picks" aria-pressed="${state.cuisine === 'picks'}">${ic('heart', 16, 2.2)}My picks · ${np}</button>` : ''}${cs.map(([k, l]) => `<button class="chip" data-cu="${k}" aria-pressed="${state.cuisine === k}">${l}</button>`).join('')}</div>` : ''; };
+// The cuisine chosen in one city stays chosen in the next only if that city has it; "All" is always there to go back.
+const cuisineNow = (food, c) => state.cuisine === 'picks' ? (picksIn(c) ? 'picks' : 'all') : cuisinesFor(food).some(([k]) => k === state.cuisine) ? state.cuisine : 'all';
+const cuisineBar = (food, c) => { const cs = cuisinesFor(food), np = picksIn(c), on = cuisineNow(food, c); return cs.length || np ? `<div class="chips" style="margin-top:2px"><button class="chip" data-cu="all" aria-pressed="${on === 'all'}">All</button>${np ? `<button class="chip" data-cu="picks" aria-pressed="${on === 'picks'}">${ic('heart', 16, 2.2)}My picks · ${np}</button>` : ''}${cs.map(([k, l]) => `<button class="chip" data-cu="${k}" aria-pressed="${on === k}">${l}</button>`).join('')}</div>` : ''; };
 // What Google Maps is asked to find: the name with its address, or with the city if there is no address.
 const placeQ = (x, city) => `${x.n}, ${x.a || city}`;
 // Entries are { x: place, i: its index in food[kind], kind }.
@@ -427,16 +487,26 @@ function foodSections(c, food, base) {
   const pick = (kind, f) => (food[kind] || []).map((x, i) => ({ x, i, kind })).filter(e => okPlace(e.x) && (!f || f(e.x, kind)));
   const sec = (title, entries, max) => { const rows = foodRows(c, entries, base, max); return rows ? `<div class="lab">${title}</div><section class="list">${rows}</section>` : ''; };
   const veg = state.veg ? vegOK : null;
-  if (state.cuisine === 'picks' && picksIn(c)) {
+  const on = cuisineNow(food, c);
+  if (on === 'picks') {
     const seen = new Set(), all = ['best', 'indian', ...CUISINES.map(([k]) => k), 'veg', 'cafe', 'sweet'].flatMap(k => pick(k)).filter(e => isPick(c, e.x) && !seen.has(pickKey(c, e.x)) && seen.add(pickKey(c, e.x)));
     return sec('My picks', all, 40) + '<p class="note">Saved with the heart on a place’s page. Picks are kept on this phone or computer only.</p>';
   }
-  const cu = cuisinesFor(food).find(([k]) => k === state.cuisine);
+  const cu = cuisinesFor(food).find(([k]) => k === on), plainTitle = l => `${food.auto ? '' : 'Best '}${l} restaurants`.replace(/^l/, 'L');
   if (cu) {
-    return sec(`Best ${cu[1]} restaurants`, pick(cu[0], veg), 5) || `<p class="note">None of the listed ${cu[1]} restaurants show vegetarian dishes. Turn off Vegetarian to see them.</p>`;
+    if (!veg) return sec(plainTitle(cu[1]), pick(cu[0]), food.auto ? 8 : 6);
+    // Many places have no word on vegetarian dishes. They are shown apart, not hidden, or a whole cuisine could look empty.
+    const sure = pick(cu[0], veg), ask = pick(cu[0], (x, k) => !veg(x, k) && x.vo == null);
+    return sec(`${cu[1]} restaurants with vegetarian dishes`, sure, 6) + sec(sure.length ? 'Ask about vegetarian dishes' : `${cu[1]} restaurants: ask about vegetarian dishes`, ask, 6)
+      || `<p class="note">None of the listed ${cu[1]} restaurants show vegetarian dishes. Turn off Vegetarian to see them.</p>`;
   }
   const more = sec(food.auto ? 'Cafés' : 'Best cafés', pick('cafe'), 5) + sec('Ice cream and treats', pick('sweet'), 4);
-  if (!state.veg) return sec(food.auto ? 'Restaurants' : 'Top restaurants', pick('best'), food.auto ? 15 : 10) + sec(food.auto ? 'Indian restaurants' : 'Best Indian restaurants', pick('indian'), food.auto ? 5 : 3) + more;
+  // Without a cuisine chosen: the best of the city, then a few of every cuisine. A place shows once.
+  if (!state.veg) {
+    const top = pick('best'), shown = new Set(top.map(e => shortName(e.x.n).toLowerCase()));
+    const each = cuisinesFor(food).map(([k, l]) => { const all = pick(k), fresh = all.filter(e => !shown.has(shortName(e.x.n).toLowerCase())); return sec(plainTitle(l), (fresh.length ? fresh : all).filter(e => shown.add(shortName(e.x.n).toLowerCase())), 3); });
+    return sec(food.auto ? 'Restaurants' : 'Top restaurants', top, food.auto ? 12 : 10) + each.join('') + more;
+  }
   // Vegetarian: ordinary good restaurants that also serve vegetarian dishes come first.
   const seen = new Set(), mixed = [...pick('best', vegOK), ...CUISINES.filter(([k]) => k !== 'indian').flatMap(([k]) => pick(k, vegOK)), ...pick('veg', x => x.v === 'options')].filter(e => { const k = shortName(e.x.n).toLowerCase(); return seen.has(k) ? false : seen.add(k); });
   const top = sec('Restaurants with vegetarian dishes', mixed, 12);

@@ -60,7 +60,10 @@ rated ones. This step is optional work: never let it delay or break the booking 
 - Only for this step you may also write to public.travel_guide, and only insert rows for a city that has none:
   insert into public.travel_guide (city, kind, rows) values ('<city exactly as in the stop>', '<kind>', $eat$[...]$eat$::jsonb)
   on conflict (city, kind) do nothing;
-  Kinds: best (10 restaurants), indian (3), veg (6 to 8), cafe (5). Insert all the kinds of a city in one statement.
+  Kinds: best (10 restaurants), indian (3), veg (6 to 8), cafe (5), and 3 to 5 of each cuisine the city has: local
+  (the city's or country's own food), italian, chinese, japanese, thai, mexican, mideast (Lebanese, Turkish, Arab), med
+  (Mediterranean, Greek). Leave out a cuisine the city has no restaurants for; never fill it with another cuisine.
+  Insert all the kinds of a city in one statement.
   Each row: {"n": name, "r": Google rating as a number, "c": number of reviews, "p": "€20–30" (leave out if unknown),
   "k": cuisine, "a": "street and number, City", "la": latitude, "lo": longitude}. In veg also "v": "veg" or "vegan" if
   the whole place is, otherwise "options".
@@ -85,7 +88,7 @@ DATA FORMAT (keep it exactly; the app reads these field names)
   other city, include the city centre's "lat" and "lon" and the "country" name in English, or the city gets no
   guide or weather.
 - Flight item: {"type": "flight", "provider": "Air India", "title": "Delhi → Phuket", "start": "YYYY-MM-DDTHH:MM"
-  (local departure time), "flight": "AI 2378", "via": "Doha" (leave out if direct), "city": "destination city",
+  (local departure time), "flight": "AI 2378" (always with the airline code: the app shows that airline's web check-in link), "via": "Doha" (leave out if direct), "city": "destination city",
   "place": "departure airport name and terminal", "link": "https://www.airline.com",
   "extra": [["Arrives", "06:35, Phuket (Terminal D)"], ["Duration", "4 h 30 min"], ["Baggage", "30 kg each"]],
   "bookings": [{"who": "FirstName", "ref": "ABC123", "note": "Seat 10A"}]}. One flight item per journey; list each

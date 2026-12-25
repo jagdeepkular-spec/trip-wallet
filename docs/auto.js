@@ -2,7 +2,7 @@
 // from free services that need no key: Wikivoyage (travellers' picks), Wikidata (how well known a sight is) and
 // OpenStreetMap (restaurants, chemists, hospitals). The result is kept on the device, so it also opens offline.
 (() => {
-const KEY = 'tw_auto1', DAYS = 30;
+const KEY = 'tw_auto2', DAYS = 30;
 const enc = encodeURIComponent, wait = ms => new Promise(r => setTimeout(r, ms));
 const km = (a, b) => { const r = Math.PI / 180, x = (b.lon - a.lon) * r * Math.cos((a.lat + b.lat) * r / 2), y = (b.lat - a.lat) * r; return Math.hypot(x, y) * 6371; };
 const getJSON = async url => {
@@ -77,7 +77,20 @@ async function osm(what, g, d) {
 const tidy = s => (s || '').split(';')[0].replace(/_/g, ' ').replace(/^./, x => x.toUpperCase());
 const INDIAN = /\bindian?\b|punjab|tandoor|curry house|\bdosa|biryani|\bdhaba|bhavan/i, VEG = /vegetarian|vegan|\bveggie/i;
 const eatRow = x => { const v = VEG.test(`${x.name} ${x.text}`); return { n: x.name, k: INDIAN.test(`${x.name} ${x.text.slice(0, 60)}`) ? 'Indian' : 'Restaurant', a: x.addr, p: x.price.length < 40 ? x.price : '', t: x.text, ph: x.phone, w: x.url, ...(x.lat ? { la: x.lat, lo: x.lon } : {}), ...(x.hours ? { hr: x.hours } : {}), ...(v ? { vo: 1 } : {}), pick: 1 }; };
-const osmRow = x => { const dv = x.t['diet:vegetarian'], dg = x.t['diet:vegan']; return { n: x.name, k: tidy(x.t.cuisine) || (x.type === 'cafe' ? 'Café' : 'Restaurant'), a: x.addr, ph: x.phone, w: x.url, la: x.lat, lo: x.lon, ...(x.hours ? { hr: x.hours } : {}), ...(dg === 'only' ? { v: 'vegan' } : dv === 'only' ? { v: 'veg' } : dv === 'yes' ? { vo: 1 } : {}), ...(dg === 'yes' ? { vg: 1 } : {}) }; };
+const osmRow = x => { const dv = x.t['diet:vegetarian'], dg = x.t['diet:vegan']; return { n: x.name, cu: (x.t.cuisine || '').toLowerCase(), k: tidy(x.t.cuisine) || (x.type === 'cafe' ? 'Café' : 'Restaurant'), a: x.addr, ph: x.phone, w: x.url, la: x.lat, lo: x.lon, ...(x.hours ? { hr: x.hours } : {}), ...(dg === 'only' ? { v: 'vegan' } : dv === 'only' ? { v: 'veg' } : dv === 'yes' ? { vo: 1 } : {}), ...(dg === 'yes' ? { vg: 1 } : {}) }; };
+// Cuisines are told from the map's cuisine tag, or from the name. The keys are those of CUISINES in app.js.
+// [key, label, tag, name, what to search for when the first search finds too few]
+const KITCHENS = [
+  ['italian', 'Italian', /italian|pizza|pasta/, /pizzeri|trattori|osteria|ristorante|\bpasta\b/i, ['italian', 'pizzeria']],
+  ['chinese', 'Chinese', /chinese|cantonese|sichuan|dim_?sum|dumpling|hotpot/, /\bchin(a|ese)\b|dim sum|sichuan|szechuan|peking|dumpling/i, ['chinese']],
+  ['japanese', 'Japanese', /japanese|sushi|ramen|udon|izakaya/, /sushi|ramen|izakaya|japan|teppan/i, ['japanese', 'sushi']],
+  ['thai', 'Thai', /thai/, /\bthai\b|bangkok/i, ['thai']],
+  ['mexican', 'Mexican', /mexican|tex-?mex|burrito|tacos?/, /mexic|taquer|\btacos?\b|burrito|cantina/i, ['mexican']],
+  ['mideast', 'Middle Eastern', /lebanese|arab|turkish|middle_eastern|persian|iranian|moroccan|syrian|egyptian|israeli|falafel|shawarma/, /leban|liban|beirut|shawarma|falafel|istanbul|persian|turkish|arabi/i, ['lebanese', 'turkish']],
+  ['med', 'Mediterranean', /mediterranean|greek|spanish|tapas/, /mediterran|\bgreek\b|taverna|tapas/i, ['mediterranean', 'greek']]
+];
+// What counts as local food in a country, as the map tags it.
+const HOME = { Austria: /austrian|viennese/, Australia: /australian/, Belgium: /belgian/, Canada: /canadian/, China: /chinese/, Czechia: /czech/, 'Czech Republic': /czech/, Croatia: /croatian|dalmatian/, Denmark: /danish/, Egypt: /egyptian/, France: /french|crepe|breton|alsacian/, Germany: /german|bavarian/, Greece: /greek/, Hungary: /hungarian/, Indonesia: /indonesian|balinese/, Ireland: /irish/, Italy: /regional|tuscan|roman|venetian|sicilian/, Japan: /japanese/, Malaysia: /malaysian|malay/, Mexico: /mexican/, Morocco: /moroccan/, Nepal: /nepal/, Netherlands: /dutch/, Poland: /polish/, Portugal: /portuguese/, Singapore: /singapor|peranakan|malay|hawker/, 'South Korea': /korean/, Spain: /spanish|tapas|catalan|basque/, 'Sri Lanka': /sri_?lankan/, Switzerland: /swiss|fondue/, Thailand: /thai/, Turkey: /turkish|kebab/, 'United Arab Emirates': /arab|emirati/, 'United Kingdom': /british|english|scottish|fish_and_chips|pub/, 'United States': /american/, Vietnam: /vietnamese/ };
 const uniq = l => { const s = new Set(); return l.filter(x => { const k = x.n.toLowerCase(); return s.has(k) ? false : s.add(k); }); };
 
 const PARTS = {
@@ -104,11 +117,22 @@ const PARTS = {
     let partial = false; const picked = (await voy().catch(() => { partial = true; return []; })).filter(x => x.type === 'eat').map(eatRow), byKm = l => l.sort((a, b) => km(g, { lat: a.la, lon: a.lo }) - km(g, { lat: b.la, lon: b.lo }));
     const map = await osm('restaurant', g, .02).catch(() => null), ind = await osm('indian restaurant', g, .06).catch(() => []), caf = await osm('cafe', g, .015).catch(() => []);
     if (!picked.length && !map) throw new Error('no restaurants');
-    const eatery = x => /restaurant|cafe|fast_food|food_court/.test(x.type), near = byKm((map || []).filter(eatery).map(osmRow)), isInd = x => /indian/i.test(x.k) || INDIAN.test(x.n);
+    const eatery = x => /restaurant|cafe|fast_food|food_court/.test(x.type), rows = l => l.filter(eatery).map(osmRow), near = byKm(rows(map || [])), isInd = x => /indian/i.test(x.k) || INDIAN.test(x.n);
+    // One search returns 40 places at most, so the streets around the centre are searched as well: more cuisines turn up.
+    const wide = [...near]; let missed = false;
+    if (map) for (const [y, x] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) wide.push(...rows(await osm('restaurant', { lat: +g.lat + y * .02, lon: +g.lon + x * .02 / Math.max(.2, Math.cos(g.lat * Math.PI / 180)) }, .02).catch(() => { missed = true; return []; })));
     // Places with details filled in are listed before bare names.
     near.sort((a, b) => (b.k !== 'Restaurant') - (a.k !== 'Restaurant'));
-    const all = uniq([...picked.filter(x => x.t), ...near]);
-    return { partial: partial || !map, best: all.filter(x => !isInd(x)).slice(0, 15), indian: uniq([...picked.filter(isInd), ...byKm([...near, ...ind.filter(eatery).map(osmRow)].filter(isInd))]).slice(0, 5).map(x => ({ ...x, k: 'Indian' })), veg: uniq([...picked.filter(x => x.vo), ...near.filter(x => x.v || x.vo || x.vg)]).filter(x => x.v).slice(0, 5), cafe: uniq(byKm(caf.filter(x => x.type === 'cafe').map(osmRow))).slice(0, 5) };
+    const all = uniq([...picked.filter(x => x.t), ...near]), out = {};
+    // A tag decides when there is one: "Pizzeria Bangkok" tagged thai is Thai.
+    const isKind = ([, , tag, name]) => x => !isInd(x) && (x.cu ? tag.test(x.cu) : name.test(x.n)), show = label => x => ({ ...x, k: /^Restaurant$|^Regional$/.test(x.k) ? label : x.k });
+    for (const kit of KITCHENS) {
+      const mine = l => uniq([...picked, ...byKm(l)].filter(isKind(kit))); let l = mine([...wide]);
+      for (const word of kit[4]) if (map && l.length < 3) { const more = rows(await osm(word + ' restaurant', g, .06).catch(() => { missed = true; return []; })); wide.push(...more.map(x => x.cu ? x : { ...x, cu: isInd(x) ? '' : word === 'pizzeria' ? 'pizza' : word })); l = mine([...wide]); }
+      out[kit[0]] = l.slice(0, 8).map(show(kit[1]));
+    }
+    const home = HOME[g.country]; out.local = home ? uniq(byKm(wide.filter(x => home.test(x.cu)))).slice(0, 8).map(show('Local')) : [];
+    return { partial: partial || !map || missed, best: all.filter(x => !isInd(x)).slice(0, 15), ...out, indian: uniq([...picked.filter(isInd), ...byKm([...wide, ...rows(ind)].filter(isInd))]).slice(0, 5).map(x => ({ ...x, k: 'Indian' })), veg: uniq([...picked.filter(x => x.vo), ...byKm(wide.filter(x => x.v))]).filter(x => x.v).slice(0, 5), cafe: uniq(byKm(caf.filter(x => x.type === 'cafe').map(osmRow))).slice(0, 5) };
   },
   async help(city, g) {
     const chem = await osm('pharmacy', g, .03), hosp = await osm('hospital', g, .12);
@@ -118,6 +142,7 @@ const PARTS = {
   }
 };
 
+try { localStorage.removeItem('tw_auto1'); } catch (e) {}   // lists from before there were cuisines
 let store = {}; try { store = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) {}
 const keep = () => { for (let i = 0; i < 3; i++) try { localStorage.setItem(KEY, JSON.stringify(store)); return; } catch (e) { const old = Object.keys(store).sort((a, b) => store[a].t - store[b].t)[0]; if (!old) return; delete store[old]; } };
 const spot = (city, g) => `${city}|${(+g.lat).toFixed(1)},${(+g.lon).toFixed(1)}`;
