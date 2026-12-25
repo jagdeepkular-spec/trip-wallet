@@ -13,7 +13,7 @@ pastes a booking email, and everything stays in their own browser. Host the fold
 
 **2. Full: your own store, filled in from your emails by Claude.** Bookings live in one row of a database that only
 you control. Claude reads your booking emails once a day and updates it, so the app fills itself in on every
-device. This needs a free Supabase project, a host such as Netlify, and Claude with Gmail and Supabase connected.
+device. This needs a free Supabase project, a host such as GitHub Pages, and Claude with Gmail and Supabase connected.
 
 ## If you use Claude: what to tell it
 
@@ -27,11 +27,11 @@ Open this folder in Claude Code and say something like:
 
 1. **Create the store.** Make a new Supabase project (the free plan is enough). Run `setup/store.sql` in it.
    Optionally run `setup/eat-lists.sql` to load restaurant lists for Barcelona, Palma de Mallorca and Marseille.
-2. **Point the app at it.** In `public/config.js`, replace the placeholder `url` with the project's address
+2. **Point the app at it.** In `docs/config.js`, replace the placeholder `url` with the project's address
    (`https://<project-ref>.supabase.co`) and `key` with its publishable (anon) key. Never put the service-role
    key or the database password in this file: the file is public to anyone who has the link.
-3. **Host it.** Connect this private GitHub repository to a Netlify site. `netlify.toml` publishes only the `public`
-   folder and sets a few response headers. There is no build command. The site must be served over https.
+3. **Host it.** In the repository's Settings > Pages, deploy from the branch `main` and the folder `/docs`. There is no
+   build step. On a free GitHub account Pages needs a public repository, so never commit bookings or secrets.
 4. **Open the link and choose a passcode.** Do this before loading any bookings, because whoever opens the app first
    sets the passcode. The first time the app opens it asks for a new passcode (6 characters
    or more). Only a hash of it is stored. You need the passcode once on each new phone or computer. Eight wrong
@@ -74,20 +74,20 @@ passport or ID numbers, payment details and prices. The daily-check instruction 
 
 ## Run it on your computer
 
-    python3 -m http.server 8000 -d public
+    python3 -m http.server 8000 -d docs
 
 Then open http://localhost:8000.
 
 ## Files
 
-| File (the app is in `public/`) | What it is |
+| File (the app is in `docs/`) | What it is |
 |---|---|
 | `index.html`, `app.css`, `app.js` | The app: flights, hotels, cruises and events |
 | `config.js` | Your store's address and publishable key, or the placeholder for the simple mode |
 | `food.js` | Restaurant lists for three cities, used until `travel_guide` has rows |
 | `guide.js` | Written city guides and city coordinates |
 | `sw.js`, `manifest.webmanifest`, `icon*` | Install and offline support |
-| `netlify.toml` | Netlify settings: published folder and response headers |
+| `.nojekyll` | Tells GitHub Pages to serve the files as they are |
 | `setup/store.sql` | Creates the database tables and functions |
 | `setup/eat-lists.sql` | Optional restaurant lists for three cities |
 | `setup/daily-email-check.md` | The instruction for Claude's daily email check, and the data format |

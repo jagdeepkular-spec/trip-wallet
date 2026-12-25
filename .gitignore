@@ -1,5 +1,5 @@
 .DS_Store
-.netlify
+
 .env*
 # Bookings live in Supabase only. Never commit them.
 trip-wallet-bookings.json

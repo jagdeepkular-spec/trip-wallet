@@ -634,7 +634,7 @@ function paintMap() {
   mapObj = L.map(el, { zoomControl: false, attributionControl: true });
   if (HOSTED) { mapObj.setView([pts[0].lat, pts[0].lon], 5); L.geoJSON(window.LAND || { type: 'FeatureCollection', features: [] }, { interactive: false, style: { color: '#CFC8E6', weight: 1, fillColor: '#FFFDF8', fillOpacity: 1 } }).addTo(mapObj); mapObj.attributionControl.setPrefix(false).addAttribution('Natural Earth'); }
   // OpenStreetMap refuses map tiles ("Access blocked") unless the request says which site it comes from.
-  // The rest of the app sends no referrer at all (netlify.toml), so the site's address is sent for the map tiles only.
+  // The rest of the app sends no referrer at all (index.html), so the site's address is sent for the map tiles only.
   if (!HOSTED) L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap contributors', referrerPolicy: 'strict-origin-when-cross-origin' }).addTo(mapObj);
   const marks = pts.map(p => L.marker([p.lat, p.lon], { icon: L.divIcon({ className: '', html: `<div class="pin ${p.kind}">${ic(p.icon, 16, 2)}</div>`, iconSize: [34, 34], iconAnchor: [17, 17] }), title: p.name }).addTo(mapObj).bindPopup(`<b>${esc(p.name)}</b><br>${esc(p.sub)}`));
   if (HOSTED) { const seen = new Set(); marks.forEach((m, i) => { const n = pts[i].kind === 'hotel' ? '' : pts[i].name.replace(/\s*\(.*\)/, ''); if (!n || seen.has(n)) return; seen.add(n); m.bindTooltip(n, { permanent: true, direction: 'bottom', offset: [0, 14], className: 'nm' }); }); }
