@@ -36,6 +36,11 @@ STEPS
 3. Compare with the current data. A booking is already known if its booking reference appears anywhere in the
    data, or the same provider, route or hotel, and date are already there. For a known booking, change something
    only if the email clearly gives a newer time, date, seat or status. Ignore trips that ended before today.
+   For flights, the newest information wins, whatever the original ticket says: a later schedule-change, check-in,
+   boarding-pass or seat email replaces the time, terminal, flight number and seat. Compare emails by their date.
+   Store only the latest value, never the old one beside it, and correct every place that repeats it: "start",
+   "extra" (arrival, connection and check-in times), "place", the seat in each booking's "note", and the item's
+   "note". A change the owner made in the app stays unless a newer email clearly gives a later value.
 4. If something is new or changed, build the new JSON: start from the exact current data and change only what the
    emails support. Then save it in ONE statement that also keeps a backup:
    update public.travel_store set backup = data, backup_at = now(), updated_at = now(), data = $json$<the full new JSON>$json$::jsonb where id = 'main' and updated_at = '<the updated_at you read in step 1>' returning jsonb_array_length(data->'trips') as trips;
